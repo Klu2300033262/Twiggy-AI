@@ -108,3 +108,73 @@ def test_group_ordering_invites_guardrails_and_isolation():
         _cleanup(u_host)
         _cleanup(u_mem)
         _cleanup(u_out)
+
+
+def test_group_preview_place_host_only_and_personal_cart_isolated():
+    h_host, u_host = _eval_headers(diet="veg", allergens=["peanut"], city="Hyderabad")
+    h_mem, u_mem = _eval_headers(diet="nonveg", allergens=[], city="Hyderabad")
+
+    db = SessionLocal()
+    try:
+        rest = db.query(Restaurant).filter(Restaurant.city == "Hyderabad", Restaurant.is_open.is_(True)).first()
+        veg_dish = next(
+            d
+            for d in db.query(Dish).filter(Dish.restaurant_id == rest.id, Dish.veg_type == "veg").all()
+            if "peanut" not in (d.allergens or [])
+        )
+        rest_id, safe_veg_id = rest.id, veg_dish.id
+    finally:
+        db.close()
+
+    try:
+        g = client.post(
+            "/api/groups",
+            headers=h_host,
+            json={"name": "Checkout Group", "restaurant_id": rest_id, "budget": 1500},
+        ).json()
+        gid = g["group_id"]
+        invite = g["invite_token"]
+        client.post("/api/groups/join", headers=h_mem, json={"invite_token": invite})
+
+        added = client.post(
+            f"/api/groups/{gid}/cart/items",
+            headers=h_host,
+            json={"dish_id": safe_veg_id, "quantity": 1},
+        )
+        assert added.status_code == 200
+        item_id = added.json()["items"][0]["id"]
+
+        # Update own item quantity
+        patched = client.patch(
+            f"/api/groups/{gid}/cart/items/{item_id}",
+            headers=h_host,
+            json={"quantity": 2},
+        )
+        assert patched.status_code == 200
+
+        # Member cannot preview or place
+        assert client.post(f"/api/groups/{gid}/preview", headers=h_mem).status_code == 403
+        assert client.post(f"/api/groups/{gid}/place", headers=h_mem, json={"confirmation_id": "x"}).status_code == 403
+
+        # Host previews (no order created)
+        prev = client.post(f"/api/groups/{gid}/preview", headers=h_host)
+        assert prev.status_code == 200
+        conf_id = prev.json()["confirmation_id"]
+        assert client.get(f"/api/groups/{gid}", headers=h_host).json()["status"] == "OPEN"
+
+        # Host places order
+        placed = client.post(f"/api/groups/{gid}/place", headers=h_host, json={"confirmation_id": conf_id})
+        assert placed.status_code == 200
+        assert placed.json()["status"] == "PLACED"
+
+        # Reused confirmation / double order rejected
+        assert client.post(f"/api/groups/{gid}/place", headers=h_host, json={"confirmation_id": conf_id}).status_code == 409
+
+        # Personal cart untouched (empty)
+        assert client.get("/api/cart", headers=h_host).json()["items"] == []
+
+        # Group SSE requires auth
+        assert client.get(f"/api/groups/{gid}/stream").status_code == 401
+    finally:
+        _cleanup(u_host)
+        _cleanup(u_mem)
