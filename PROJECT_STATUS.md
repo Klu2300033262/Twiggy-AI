@@ -4,10 +4,12 @@
 ## Stage 1B: Environment Setup and Runtime Verification — Complete
 ## Stage 2: Database, Authentication and User Profiles — Complete
 ## Stage 3: Restaurant Search and Menu API — Complete
+## Stage 4: Cart Management and Centralized Safety Guardrails — Complete
 
-- [x] Deterministic simulated ETA service (`backend/app/services/eta.py`) using Haversine distance × road factor (`1.25`) ÷ speed (`22 km/h`), minimum travel floor (`5 min`), and city-centroid fallback.
-- [x] Reusable catalogue service (`backend/app/services/catalogue.py`) enforcing combined same-dish constraints, stored dietary ceilings, allergen union exclusions, integer-paise budget caps, availability checks, deterministic sorting, and pagination.
-- [x] REST endpoints (`backend/app/routers/restaurants.py`): `GET /api/restaurants/search`, `GET /api/restaurants/{restaurant_id}`, `GET /api/restaurants/{restaurant_id}/menu` (with `/search` registered before `/{restaurant_id}`).
-- [x] Prompt-injection defense: raw restaurant descriptions omitted from agent-facing search and menu responses.
-- [x] Stage 3 automated pytest suite (`tests/test_stage3.py`) added alongside Stage 1 and Stage 2 tests.
-- [ ] Awaiting approval before proceeding to Stage 4.
+- [x] Added `carts.version` via Alembic migration (`d5e8814afdc4_add_cart_version.py`).
+- [x] Centralized deterministic guardrail engine (`backend/app/services/guardrails.py`).
+- [x] Transactional cart service (`backend/app/services/cart.py`) with row locking (`FOR UPDATE`), single-restaurant active cart policy, exact integer-paise budget checks, parallel max-prep ETA, and version increments only on successful mutations.
+- [x] REST cart API (`backend/app/routers/cart.py`): `GET /api/cart`, `POST /api/cart/items`, `PATCH /api/cart/items/{item_id}`, `DELETE /api/cart/items/{item_id}`, `DELETE /api/cart`.
+- [x] Structured error codes (`DIET_VIOLATION`, `ALLERGEN_VIOLATION`, `ALLERGEN_DATA_UNKNOWN`, `RESTAURANT_CLOSED`, `CITY_MISMATCH`, `BUDGET_EXCEEDED`, `RESTAURANT_CONFLICT`, `INVALID_QUANTITY`, `DISH_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `FORBIDDEN`).
+- [x] Full Stage 1–4 pytest suite added (`tests/test_stage4.py`).
+- [ ] Awaiting approval before proceeding to Stage 5.

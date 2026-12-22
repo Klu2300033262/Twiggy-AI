@@ -13,3 +13,10 @@
 - **Secrets**: Keep all secrets and API keys in environment variables (never commit `.env`).
 - **Incremental delivery**: Complete one stage at a time and wait for explicit user approval before starting the next stage.
 - **Docs**: Keep `README.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, and `AGENTS.md` updated at every stage.
+- **UI Theme (from next UI stage onward)**:
+  - Always use a **light theme** matching the user's Twiggy Genie reference mockup:
+    - Top header bar in Twiggy Orange (`#F15A1A` / `#EA580C`) with `twiggy.` branding on the left and Delivery location + profile icon on the right.
+    - White canvas (`#FFFFFF`) with soft gray borders (`#E4E4E7`) and subtle light gray bubbles/inputs (`#F4F4F5`).
+    - Slim left icon navigation rail (Genie Chat, Explore, Bag/Cart, History, Settings).
+    - Main center column: "Meet Genie ✨" heading, user prompt bubble, clean rounded dish cards (photo, name, `₹price · ETA min`), and rounded `Ask Genie...` composer at the bottom.
+    - Right sticky Cart panel with quantity stepper (`- 1 +`), bold total, and full-width orange `Preview order` CTA button.

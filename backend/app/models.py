@@ -161,6 +161,7 @@ class Cart(Base):
     __tablename__ = "carts"
     __table_args__ = (
         CheckConstraint("status IN ('active', 'converted', 'abandoned')", name="ck_carts_status"),
+        CheckConstraint("version >= 1", name="ck_carts_version_pos"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
@@ -168,6 +169,7 @@ class Cart(Base):
         String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
