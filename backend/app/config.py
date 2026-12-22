@@ -1,0 +1,25 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+
+
+class Settings(BaseSettings):
+    app_name: str = "Twiggy Genie API"
+    app_env: str = "development"
+    database_url: str = "postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy_genie"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    model_config = SettingsConfigDict(
+        env_file=(".env", str(ROOT_ENV)),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+settings = Settings()
