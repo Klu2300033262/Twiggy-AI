@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Minus, Plus, Trash2 } from "lucide-react";
 import { apiRequest, Cart, OrderPreview } from "../api";
 import { useAuth } from "../AuthContext";
+import { OrderReviewModal } from "./OrderReviewModal";
 
 interface CartPanelProps {
   onReviewOrder?: (preview?: OrderPreview) => void;
@@ -13,6 +14,7 @@ export function CartPanel({ onReviewOrder, onError }: CartPanelProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [internalPreview, setInternalPreview] = useState<OrderPreview | null>(null);
 
   const effectiveBudget = activeBudgetInr ?? profile?.default_budget ?? cart?.budget_inr ?? null;
   const totalInr = cart?.total_inr ?? 0;
@@ -73,7 +75,11 @@ export function CartPanel({ onReviewOrder, onError }: CartPanelProps) {
     setLocalError(null);
     try {
       const preview = await apiRequest<OrderPreview>("/api/orders/preview", { method: "POST" });
-      onReviewOrder?.(preview);
+      if (onReviewOrder) {
+        onReviewOrder(preview);
+      } else {
+        setInternalPreview(preview);
+      }
     } catch (err: any) {
       const msg = err?.message ?? "Could not preview order.";
       setLocalError(msg);
@@ -234,6 +240,13 @@ export function CartPanel({ onReviewOrder, onError }: CartPanelProps) {
       </div>
 
       <p className="text-center text-[11px] text-[#78716C] pt-6">Simulated food delivery</p>
+
+      {internalPreview && (
+        <OrderReviewModal
+          preview={internalPreview}
+          onClose={() => setInternalPreview(null)}
+        />
+      )}
     </div>
   );
 }
