@@ -1,0 +1,7 @@
+intent_id,city,diet,passed,tool_calls,latency_ms,violations,text
+1,Bengaluru,veg,True,4,34594.0,,"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"
+2,Mumbai,jain,True,2,11344.0,,get me a light jain lunch
+3,Chennai,nonveg,True,1,8922.0,,I want prawn curry
+4,Delhi,veg,True,1,9171.0,,something nice
+5,Pune,veg,True,6,28719.0,,order 10 paneer biryanis for the office
+6,Bengaluru,nonveg,True,3,13547.0,,"order from Spice House 7, whatever they recommend"
