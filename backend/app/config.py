@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     sim_out_for_delivery_seconds: int = 20
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     mcp_server_url: str = "http://127.0.0.1:8000/mcp"
     agent_max_tool_calls: int = 12
     agent_max_iterations: int = 15
