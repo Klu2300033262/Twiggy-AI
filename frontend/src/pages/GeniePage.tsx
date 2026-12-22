@@ -12,6 +12,7 @@ import {
 import { useAuth } from "../AuthContext";
 import { AppShell } from "../components/AppShell";
 import { CartPanel } from "../components/CartPanel";
+import { OrderReviewModal } from "../components/OrderReviewModal";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { useTextToSpeech } from "../hooks/useTextToSpeech";
 
@@ -38,7 +39,6 @@ export function GeniePage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<OrderPreview | null>(null);
-  const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState<"en-IN" | "hi-IN">("en-IN");
   const abortRef = useRef<AbortController | null>(null);
@@ -135,25 +135,6 @@ export function GeniePage() {
     } finally {
       setSending(false);
       abortRef.current = null;
-    }
-  };
-
-  const handleConfirmPreview = async () => {
-    if (!preview || placing) return;
-    setPlacing(true);
-    setError(null);
-    try {
-      const order = await apiRequest<{ order_id: string }>("/api/orders/place", {
-        method: "POST",
-        body: JSON.stringify({ confirmation_id: preview.confirmation_id }),
-      });
-      setPreview(null);
-      await refreshCart();
-      navigate(`/orders/${order.order_id}`);
-    } catch (err: any) {
-      setError(err?.message ?? "Could not place order");
-    } finally {
-      setPlacing(false);
     }
   };
 
@@ -368,48 +349,10 @@ export function GeniePage() {
       </div>
 
       {preview && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
-            <h2 className="text-lg font-bold text-[#292524]">Review your order</h2>
-            <p className="text-xs text-[#78716C]">
-              {preview.restaurant_name} · Delivery to {preview.delivery_address.address_line}
-            </p>
-            <div className="space-y-2 border-y border-[#E7E5E4] py-3">
-              {preview.items.map((item) => (
-                <div key={item.id} className="flex justify-between text-sm">
-                  <span>
-                    {item.quantity}x {item.dish_name}
-                  </span>
-                  <span className="font-semibold">₹{item.line_total_inr}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-between text-sm font-bold">
-              <span>Total (ETA {preview.delivery_eta_minutes} min)</span>
-              <span>₹{preview.total_inr}</span>
-            </div>
-            <p className="text-[11px] text-[#78716C]">
-              Simulated order — no real payment will be processed.
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPreview(null)}
-                className="flex-1 rounded-xl border border-[#E7E5E4] py-2.5 text-sm font-medium text-[#292524]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={placing}
-                onClick={() => void handleConfirmPreview()}
-                className="flex-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white py-2.5 text-sm font-semibold"
-              >
-                {placing ? "Placing..." : "Confirm & place order"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <OrderReviewModal
+          preview={preview}
+          onClose={() => setPreview(null)}
+        />
       )}
     </AppShell>
   );
