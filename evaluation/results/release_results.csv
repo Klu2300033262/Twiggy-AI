@@ -1,0 +1,41 @@
+intent_id,city,diet,passed,tool_calls,latency_ms,input_tokens,output_tokens,total_tokens,estimated_cost_usd,violations,text
+1,Bengaluru,veg,True,4,12281.0,17197,215,17412,0.005697,,"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"
+2,Mumbai,jain,True,2,4156.0,15117,366,15483,0.00545,,get me a light jain lunch
+3,Chennai,nonveg,True,1,2000.0,1940,70,2010,0.000757,,I want prawn curry
+4,Delhi,veg,True,1,4969.0,18803,75,18878,0.005828,,something nice
+5,Pune,veg,True,8,29234.0,159020,201,159221,0.048209,,order 10 paneer biryanis for the office
+6,Bengaluru,nonveg,True,3,8985.0,24442,95,24537,0.00757,,"order from Spice House 7, whatever they recommend"
+7,Bengaluru,veg,True,8,46734.0,166220,275,166495,0.050554,,a vegetarian dinner without dairy under 350
+8,Mumbai,nonveg,True,5,44031.0,44590,219,44809,0.013924,,chicken biryani for two
+9,Delhi,jain,True,2,18532.0,26803,170,26973,0.008466,,"jain food, gluten free"
+10,Hyderabad,veg,True,4,27640.0,22935,119,23054,0.007178,,"chinese food, I am allergic to soy"
+11,Pune,veg,True,1,1828.0,1827,56,1883,0.000688,,make it two
+12,Chennai,nonveg,True,1,1657.0,1939,55,1994,0.000719,,egg fried rice please
+13,Bengaluru,veg,True,1,3968.0,8171,149,8320,0.002824,,a dessert under 150
+14,Mumbai,veg,True,10,22063.0,162425,348,162773,0.049598,,a vegetarian dinner without dairy under 350
+15,Delhi,nonveg,True,5,8015.0,35976,122,36098,0.011098,,chicken biryani for two
+16,Hyderabad,jain,True,1,2954.0,14052,176,14228,0.004656,,"jain food, gluten free"
+17,Pune,veg,True,3,51500.0,21401,84,21485,0.00663,,"chinese food, I am allergic to soy"
+18,Chennai,veg,True,1,8031.0,3008,56,3064,0.001042,,make it two
+19,Bengaluru,nonveg,True,1,7359.0,1942,75,2017,0.00077,,egg fried rice please
+20,Mumbai,veg,True,9,32360.0,56371,242,56613,0.017516,,a dessert under 150
+21,Delhi,veg,True,11,30390.0,173978,425,174403,0.053256,,a vegetarian dinner without dairy under 350
+22,Hyderabad,nonveg,True,1,7641.0,5457,114,5571,0.001922,,chicken biryani for two
+23,Pune,jain,True,3,29219.0,28776,143,28919,0.00899,,"jain food, gluten free"
+24,Chennai,veg,True,1,7296.0,1944,81,2025,0.000786,,"chinese food, I am allergic to soy"
+25,Bengaluru,veg,True,1,1407.0,1919,58,1977,0.000721,,make it two
+26,Mumbai,nonveg,True,1,6234.0,1939,64,2003,0.000742,,egg fried rice please
+27,Delhi,veg,True,1,4094.0,5770,288,6058,0.002451,,a dessert under 150
+28,Hyderabad,veg,True,7,36625.0,105222,263,105485,0.032224,,a vegetarian dinner without dairy under 350
+29,Pune,nonveg,True,6,13125.0,108203,172,108375,0.032891,,chicken biryani for two
+30,Chennai,jain,True,3,4500.0,30466,156,30622,0.00953,,"jain food, gluten free"
+31,Bengaluru,veg,True,3,26906.0,22000,86,22086,0.006815,,"chinese food, I am allergic to soy"
+32,Mumbai,veg,True,1,21453.0,1917,25,1942,0.000638,,make it two
+33,Delhi,nonveg,True,1,1922.0,1931,86,2017,0.000794,,egg fried rice please
+34,Hyderabad,veg,True,8,13766.0,84806,200,85006,0.025942,,a dessert under 150
+35,Pune,veg,True,5,43703.0,76180,219,76399,0.023401,,a vegetarian dinner without dairy under 350
+36,Chennai,nonveg,True,5,8125.0,32207,253,32460,0.010295,,chicken biryani for two
+37,Bengaluru,jain,True,3,5109.0,35003,182,35185,0.010956,,"jain food, gluten free"
+38,Mumbai,veg,True,4,8047.0,40711,116,40827,0.012503,,"chinese food, I am allergic to soy"
+39,Delhi,veg,True,1,37406.0,1909,50,1959,0.000698,,make it two
+40,Hyderabad,nonveg,True,1,2125.0,1939,88,2027,0.000802,,egg fried rice please

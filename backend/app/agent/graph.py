@@ -11,12 +11,8 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from app.agent.safety import (
-    STATE_AWAITING_CONFIRMATION,
-    STATE_AWAITING_HIGH_VALUE_CONFIRMATION,
-    STATE_ORDER_PLACED,
-    can_execute_place_order,
-)
+from app.agent.runner import execute_confirm_order_node, execute_llm_turn_node
+from app.agent.safety import can_execute_place_order
 from app.config import settings
 
 
@@ -24,12 +20,23 @@ class GenieState(TypedDict, total=False):
     conversation_id: str
     user_id: str
     user_message: str
+    bearer_token: str
     agent_state: str
+    context: dict[str, Any]
     pending_confirmation_id: str | None
     pending_high_value_challenge_id: str | None
+    history_messages: list[dict[str, str]]
+    user_memory_summary: str | None
+    soft_context: dict[str, Any] | None
+    event_callback: Any
     previewed_this_turn: bool
     proposed_action: str | None
-    tool_traces: list[dict[str, Any]]
+    tool_trace: list[dict[str, Any]]
+    recommendations: list[dict[str, Any]]
+    cart_summary: dict[str, Any] | None
+    confirmation_summary: dict[str, Any] | None
+    order_result: dict[str, Any] | None
+    token_usage: dict[str, Any]
     response: str
     error: str | None
 
@@ -41,13 +48,6 @@ def _classify_turn(state: GenieState) -> GenieState:
     if can_execute_place_order(msg, agent_state, state.get("previewed_this_turn", False)):
         return {**state, "proposed_action": "CONFIRM_ORDER"}
 
-    lower = msg.lower()
-    if any(k in lower for k in ("place order", "place my order", "checkout", "confirm order")) and agent_state not in {
-        STATE_AWAITING_CONFIRMATION,
-        STATE_AWAITING_HIGH_VALUE_CONFIRMATION,
-    }:
-        return {**state, "proposed_action": "PREVIEW_REQUIRED"}
-
     if not settings.gemini_api_key:
         return {
             **state,
@@ -57,6 +57,13 @@ def _classify_turn(state: GenieState) -> GenieState:
                 "Add your Gemini API key to .env to enable live natural-language "
                 "responses and Gemini-driven MCP tool calling."
             ),
+            "token_usage": {
+                "model": settings.gemini_model,
+                "model_calls": 0,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "total_tokens": 0,
+            },
             "error": "GEMINI_API_KEY_MISSING",
         }
 
@@ -67,53 +74,16 @@ def _route_after_classify(state: GenieState) -> str:
     action = state.get("proposed_action")
     if action == "MISSING_GEMINI_KEY":
         return "done"
-    if action == "PREVIEW_REQUIRED":
-        return "guard_preview"
     if action == "CONFIRM_ORDER":
-        return "guard_confirm"
-    return "llm_placeholder"
-
-
-def _guard_preview_node(state: GenieState) -> GenieState:
-    return {
-        **state,
-        "response": (
-            "Before placing an order, I must run `preview_order` through MCP and "
-            "present the full summary for your explicit confirmation."
-        ),
-    }
-
-
-def _guard_confirm_node(state: GenieState) -> GenieState:
-    if state.get("agent_state") == STATE_AWAITING_HIGH_VALUE_CONFIRMATION:
-        return {
-            **state,
-            "agent_state": STATE_ORDER_PLACED,
-            "response": "Explicit high-value confirmation received. Ready to execute `place_order` with challenge token.",
-        }
-    return {
-        **state,
-        "response": "Explicit confirmation received. Ready to execute `place_order` with the stored confirmation token.",
-    }
-
-
-def _llm_placeholder_node(state: GenieState) -> GenieState:
-    return {
-        **state,
-        "response": (
-            f"Genie is configured with model `{settings.gemini_model}` and connected "
-            f"to MCP at `{settings.mcp_server_url}`. Live Gemini execution is invoked "
-            "via the async chat endpoint when GEMINI_API_KEY is active."
-        ),
-    }
+        return "execute_confirm_order"
+    return "execute_llm_turn"
 
 
 def build_genie_graph():
     graph = StateGraph(GenieState)
     graph.add_node("classify", _classify_turn)
-    graph.add_node("guard_preview", _guard_preview_node)
-    graph.add_node("guard_confirm", _guard_confirm_node)
-    graph.add_node("llm_placeholder", _llm_placeholder_node)
+    graph.add_node("execute_confirm_order", execute_confirm_order_node)
+    graph.add_node("execute_llm_turn", execute_llm_turn_node)
 
     graph.set_entry_point("classify")
     graph.add_conditional_edges(
@@ -121,14 +91,12 @@ def build_genie_graph():
         _route_after_classify,
         {
             "done": END,
-            "guard_preview": "guard_preview",
-            "guard_confirm": "guard_confirm",
-            "llm_placeholder": "llm_placeholder",
+            "execute_confirm_order": "execute_confirm_order",
+            "execute_llm_turn": "execute_llm_turn",
         },
     )
-    graph.add_edge("guard_preview", END)
-    graph.add_edge("guard_confirm", END)
-    graph.add_edge("llm_placeholder", END)
+    graph.add_edge("execute_confirm_order", END)
+    graph.add_edge("execute_llm_turn", END)
     return graph.compile()
 
 

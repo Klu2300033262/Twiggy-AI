@@ -1,9 +1,10 @@
 import asyncio
 import json
+import re
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
@@ -18,6 +19,19 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str | None = None
     high_value_challenge_id: str | None = None
+    contact_name: str | None = Field(default=None, max_length=120)
+    contact_phone: str | None = Field(default=None, max_length=20)
+    delivery_instructions: str | None = Field(default=None, max_length=300)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _validate_phone(cls, v: str | None) -> str | None:
+        if v is None or v.strip() == "":
+            return None
+        cleaned = v.strip()
+        if not re.fullmatch(r"[0-9]{10}", cleaned):
+            raise ValueError("Phone number must be exactly 10 digits")
+        return cleaned
 
 
 class CancelOrderRequest(BaseModel):

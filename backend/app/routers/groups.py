@@ -21,7 +21,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
@@ -442,6 +442,19 @@ def leave_group(
 class GroupPlaceRequest(BaseModel):
     confirmation_id: str | None = None
     high_value_challenge_id: str | None = None
+    contact_name: str | None = Field(default=None, max_length=120)
+    contact_phone: str | None = Field(default=None, max_length=20)
+    delivery_instructions: str | None = Field(default=None, max_length=300)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _validate_phone(cls, v: str | None) -> str | None:
+        if v is None or v.strip() == "":
+            return None
+        cleaned = v.strip()
+        if not cleaned.isascii() or not cleaned.isdigit() or len(cleaned) != 10:
+            raise ValueError("Phone number must be exactly 10 digits")
+        return cleaned
 
 
 def _group_snapshot(group: GroupOrder, total_paise: int) -> dict[str, Any]:

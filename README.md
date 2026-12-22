@@ -70,3 +70,12 @@ npm.cmd run dev
 .\.venv\Scripts\python.exe data\scripts\validate_dataset.py
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+
+## Live Production Deployment & Measured Evaluation
+
+- **Frontend (Vercel)**: `https://twiggy-ai-six.vercel.app`
+- **Backend API (Render)**: `https://twiggy-ai.onrender.com` (`GET /health`, `GET /docs`, `POST /mcp`)
+- **Evaluated Baseline (`v0.10.0-evaluated`, `03ace3a`)**: `40/40` (100%), `0%` constraint violations, `0` unauthorized orders, `2.83` avg MCP calls, `17,821.5 ms` mean latency.
+- **Final Release Evaluation (`release_results.{json,csv}`)**: `40/40` (100%), `0%` constraint violations, `0` unauthorized orders, `3.45` avg MCP calls, `16,184.8 ms` mean latency, `1,566,456` input / `6,237` output tokens on `gemini-3.5-flash-lite`, estimated standard API cost `$0.485531` (`$0.012138/intent`).
+- **Deterministic Test Suite**: `46 passed, 1 warning` (`.\.venv\Scripts\python.exe -m pytest -v tests/`).

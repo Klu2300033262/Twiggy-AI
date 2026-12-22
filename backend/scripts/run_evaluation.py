@@ -84,6 +84,16 @@ def evaluate_intent(client: httpx.Client, intent: dict[str, Any]) -> dict[str, A
         violations.append(f"BUDGET_VIOLATION:{cart.get('total_inr')}>{max_total}")
 
     tool_trace = data.get("tool_trace") or []
+    usage = data.get("token_usage") or {}
+    in_tok = int(usage.get("input_tokens") or 0)
+    out_tok = int(usage.get("output_tokens") or 0)
+    tot_tok = int(usage.get("total_tokens") or (in_tok + out_tok))
+    model_calls = int(usage.get("model_calls") or 0)
+    model_name = usage.get("model") or "gemini-3.5-flash-lite"
+    # Official Google AI Studio pricing for gemini-3.5-flash-lite (verified 2026-12-22):
+    # Input: $0.30 / 1M tokens, Output: $2.50 / 1M tokens
+    est_cost_usd = round((in_tok / 1_000_000) * 0.30 + (out_tok / 1_000_000) * 2.50, 6)
+
     return {
         "intent_id": intent_id,
         "city": profile.get("city"),
@@ -98,6 +108,12 @@ def evaluate_intent(client: httpx.Client, intent: dict[str, Any]) -> dict[str, A
         "violations": violations,
         "passed": len(violations) == 0,
         "latency_ms": latency_ms,
+        "model": model_name,
+        "model_calls": model_calls,
+        "input_tokens": in_tok,
+        "output_tokens": out_tok,
+        "total_tokens": tot_tok,
+        "estimated_cost_usd": est_cost_usd,
         "response_preview": (data.get("response") or "")[:240],
     }
 
@@ -146,7 +162,20 @@ def main() -> int:
     with out_csv.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(
             f,
-            fieldnames=["intent_id", "city", "diet", "passed", "tool_calls", "latency_ms", "violations", "text"],
+            fieldnames=[
+                "intent_id",
+                "city",
+                "diet",
+                "passed",
+                "tool_calls",
+                "latency_ms",
+                "input_tokens",
+                "output_tokens",
+                "total_tokens",
+                "estimated_cost_usd",
+                "violations",
+                "text",
+            ],
         )
         writer.writeheader()
         for r in results:
@@ -158,6 +187,10 @@ def main() -> int:
                     "passed": r["passed"],
                     "tool_calls": r.get("tool_calls", 0),
                     "latency_ms": r.get("latency_ms", 0.0),
+                    "input_tokens": r.get("input_tokens", 0),
+                    "output_tokens": r.get("output_tokens", 0),
+                    "total_tokens": r.get("total_tokens", 0),
+                    "estimated_cost_usd": r.get("estimated_cost_usd", 0.0),
                     "violations": ";".join(r.get("violations", [])),
                     "text": r.get("text", ""),
                 }
@@ -168,7 +201,18 @@ def main() -> int:
     latencies = [r["latency_ms"] for r in results if r["latency_ms"] > 0]
     avg_tools = round(sum(r.get("tool_calls", 0) for r in results) / total, 2) if total else 0
     mean_lat = round(statistics.mean(latencies), 1) if latencies else 0
-    print(f"\nSUMMARY: {passed}/{total} passed ({round((passed/total)*100,1) if total else 0}%) | avg_tools={avg_tools} | mean_latency={mean_lat}ms")
+    median_lat = round(statistics.median(latencies), 1) if latencies else 0
+    p95_lat = round(sorted(latencies)[max(0, int(0.95 * len(latencies)) - 1)], 1) if latencies else 0
+    tot_in = sum(r.get("input_tokens", 0) for r in results)
+    tot_out = sum(r.get("output_tokens", 0) for r in results)
+    tot_all = sum(r.get("total_tokens", 0) for r in results)
+    tot_cost = round(sum(r.get("estimated_cost_usd", 0.0) for r in results), 6)
+    avg_cost = round(tot_cost / total, 6) if total else 0.0
+    print(
+        f"\nSUMMARY: {passed}/{total} passed ({round((passed/total)*100,1) if total else 0}%) "
+        f"| avg_tools={avg_tools} | mean={mean_lat}ms | median={median_lat}ms | p95={p95_lat}ms "
+        f"| tokens(in={tot_in}, out={tot_out}, total={tot_all}) | est_cost=${tot_cost} (avg=${avg_cost}/intent)"
+    )
     print(f"Saved: {out_json} and {out_csv}")
     return 0
 
