@@ -1,15 +1,26 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.config import settings
 from app.database import engine
+from app.mcp_server import get_mcp_asgi_app, mcp
 from app.routers import addresses, auth, cart, eval as eval_router, orders, profile, restaurants
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    async with mcp.session_manager.run():
+        yield
+
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.5.0",
-    description="Twiggy Genie Commerce API (Stage 5: Order Confirmation and Delivery Lifecycle).",
+    version="0.6.0",
+    description="Twiggy Genie Commerce API + Authenticated Remote MCP Server (/mcp).",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -28,6 +39,8 @@ app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
 
+app.mount("/mcp", get_mcp_asgi_app())
+
 
 @app.get("/health", tags=["system"])
 def health_check():
@@ -43,6 +56,7 @@ def health_check():
         "status": "ok",
         "service": settings.app_name,
         "environment": settings.app_env,
-        "version": "0.2.0",
+        "version": "0.6.0",
         "database": db_status,
+        "mcp_endpoint": "/mcp",
     }
