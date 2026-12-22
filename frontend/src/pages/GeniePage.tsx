@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, Plus, Send, Sparkles, Square, Utensils } from "lucide-react";
+import { CheckCircle2, Mic, MicOff, Plus, Send, Sparkles, Square, Utensils, Volume2, VolumeX } from "lucide-react";
 import {
   apiRequest,
   ChatConversation,
@@ -12,6 +12,8 @@ import {
 import { useAuth } from "../AuthContext";
 import { AppShell } from "../components/AppShell";
 import { CartPanel } from "../components/CartPanel";
+import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
+import { useTextToSpeech } from "../hooks/useTextToSpeech";
 
 interface UIMessage {
   id: string;
@@ -38,7 +40,10 @@ export function GeniePage() {
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [language, setLanguage] = useState<"en-IN" | "hi-IN">("en-IN");
   const abortRef = useRef<AbortController | null>(null);
+  const speech = useSpeechRecognition(language);
+  const tts = useTextToSpeech(language);
 
   const ensureConversation = async (): Promise<string> => {
     if (conversationId) return conversationId;
@@ -157,9 +162,20 @@ export function GeniePage() {
       rightPanel={<CartPanel onReviewOrder={(p) => p && setPreview(p)} onError={(m) => setError(m)} />}
     >
       <div className="flex flex-col h-[calc(100vh-4rem)] max-w-3xl mx-auto px-4 lg:px-8 pt-6 pb-4">
-        <div className="mb-4">
-          <h1 className="text-2xl font-bold text-[#292524]">Genie AI</h1>
-          <p className="text-sm text-[#78716C]">Your personal food-ordering assistant</p>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#292524]">Genie AI</h1>
+            <p className="text-sm text-[#78716C]">Your personal food-ordering assistant</p>
+          </div>
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as "en-IN" | "hi-IN")}
+            aria-label="Response language"
+            className="rounded-xl border border-[#E7E5E4] bg-white px-3 py-1.5 text-xs font-medium text-[#292524]"
+          >
+            <option value="en-IN">English (en-IN)</option>
+            <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+          </select>
         </div>
 
         {error && (
@@ -194,11 +210,27 @@ export function GeniePage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-full bg-[#F97316] flex items-center justify-center text-white">
-                      <Sparkles className="h-3.5 w-3.5" />
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="h-7 w-7 rounded-full bg-[#F97316] flex items-center justify-center text-white">
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </div>
+                      <span className="text-sm font-bold text-[#292524]">Genie</span>
                     </div>
-                    <span className="text-sm font-bold text-[#292524]">Genie</span>
+                    {tts.supported && m.content && (
+                      <button
+                        type="button"
+                        onClick={() => tts.speak(m.id, m.content)}
+                        className="p-1.5 rounded-lg text-[#78716C] hover:text-[#EA580C] hover:bg-orange-50 transition"
+                        aria-label={tts.speakingId === m.id ? "Stop playback" : "Read message aloud"}
+                      >
+                        {tts.speakingId === m.id ? (
+                          <VolumeX className="h-4 w-4 text-[#EA580C]" />
+                        ) : (
+                          <Volume2 className="h-4 w-4" />
+                        )}
+                      </button>
+                    )}
                   </div>
 
                   {m.tool_trace && m.tool_trace.length > 0 && (
@@ -294,9 +326,24 @@ export function GeniePage() {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask Genie anything about food..."
-            className="w-full rounded-2xl bg-white border border-[#E7E5E4] pl-4 pr-14 py-3.5 text-sm text-[#292524] placeholder:text-[#78716C] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] shadow-sm"
+            placeholder={speech.listening ? "Listening..." : "Ask Genie anything about food..."}
+            className="w-full rounded-2xl bg-white border border-[#E7E5E4] pl-4 pr-24 py-3.5 text-sm text-[#292524] placeholder:text-[#78716C] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] shadow-sm"
           />
+          {speech.supported && (
+            <button
+              type="button"
+              onClick={() => (speech.listening ? speech.stop() : speech.start((t) => setInput(t)))}
+              className={`absolute right-12 rounded-xl p-2.5 transition ${
+                speech.listening
+                  ? "bg-red-50 text-[#DC2626] animate-pulse"
+                  : "text-[#78716C] hover:text-[#EA580C] hover:bg-orange-50"
+              }`}
+              aria-label={speech.listening ? "Stop recording" : "Start voice input"}
+              title={speech.listening ? "Stop recording" : "Voice input"}
+            >
+              {speech.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+          )}
           {sending ? (
             <button
               type="button"
