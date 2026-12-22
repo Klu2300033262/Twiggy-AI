@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import settings
 from app.database import engine
@@ -53,7 +54,22 @@ app.include_router(chat.router)
 app.include_router(preferences.router)
 app.include_router(groups.router)
 
-app.mount("/mcp", get_mcp_asgi_app())
+class _ExactMCPDispatchMiddleware:
+    """Serve `/mcp` (and `/mcp/`) directly without Starlette 307 Mount redirects."""
+
+    def __init__(self, app: ASGIApp, mcp_app: ASGIApp):
+        self.app = app
+        self.mcp_app = mcp_app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("path") in {"/mcp", "/mcp/"}:
+            new_scope = dict(scope, path="/", raw_path=b"/")
+            await self.mcp_app(new_scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_ExactMCPDispatchMiddleware, mcp_app=get_mcp_asgi_app())
 
 
 @app.get("/health", tags=["system"])

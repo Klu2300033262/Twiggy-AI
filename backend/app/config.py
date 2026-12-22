@@ -1,8 +1,15 @@
+import os
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
+
+
+def _default_mcp_server_url() -> str:
+    port = os.getenv("PORT", "").strip() or "8000"
+    return f"http://127.0.0.1:{port}/mcp"
 
 
 class Settings(BaseSettings):
@@ -24,7 +31,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
-    mcp_server_url: str = "http://127.0.0.1:8000/mcp"
+    mcp_server_url: str = Field(default_factory=_default_mcp_server_url)
     agent_max_tool_calls: int = 12
     agent_max_iterations: int = 15
     agent_timeout_seconds: int = 60

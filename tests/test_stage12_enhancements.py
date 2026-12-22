@@ -167,3 +167,43 @@ def test_memory_context_respects_enable_flag():
         db.query(User).filter(User.id == u.id).delete()
         db.commit()
         db.close()
+
+
+def test_mcp_accepts_production_host_header_without_redirect():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as client:
+        tok = client.post(
+            "/api/eval/token",
+            json={"diet": "veg", "allergens": [], "city": "Hyderabad", "budget": 500},
+        ).json()["token"]
+        resp = client.post(
+            "/mcp",
+            headers={
+                "Host": "twiggy-ai.onrender.com",
+                "Authorization": f"Bearer {tok}",
+                "Accept": "application/json, text/event-stream",
+                "Content-Type": "application/json",
+            },
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "prod-host-test", "version": "1.0"},
+                },
+            },
+            follow_redirects=False,
+        )
+        assert resp.status_code == 200
+
+
+def test_default_mcp_server_url_uses_port_env(monkeypatch):
+    from app.config import _default_mcp_server_url
+
+    monkeypatch.setenv("PORT", "10000")
+    assert _default_mcp_server_url() == "http://127.0.0.1:10000/mcp"

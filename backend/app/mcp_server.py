@@ -20,6 +20,7 @@ from typing import Any
 
 from fastapi import HTTPException
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -409,6 +410,15 @@ class MCPAuthMiddleware:
 
 
 def get_mcp_asgi_app() -> ASGIApp:
+    # Authentication is enforced by MCPAuthMiddleware (Bearer JWT).
+    # Disable localhost-only DNS rebinding Host header restriction so
+    # production hosts (e.g. *.onrender.com) do not return 421 Invalid Host header.
     return MCPAuthMiddleware(
-        mcp.streamable_http_app(stateless_http=True, streamable_http_path="/")
+        mcp.streamable_http_app(
+            stateless_http=True,
+            streamable_http_path="/",
+            transport_security=TransportSecuritySettings(
+                enable_dns_rebinding_protection=False,
+            ),
+        )
     )
