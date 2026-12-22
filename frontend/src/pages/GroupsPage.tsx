@@ -71,37 +71,52 @@ export function GroupsPage() {
 
         {error && <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-[#DC2626]">{error}</div>}
 
-        <form onSubmit={handleCreate} className="rounded-2xl bg-white border border-[#E7E5E4] p-5 space-y-4">
+        <form onSubmit={handleCreate} className="rounded-2xl bg-white border border-[#E7E5E4] p-5 space-y-4 overflow-hidden">
           <h2 className="text-base font-bold text-[#292524]">Start a new group order</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              required
-              placeholder="Group name (e.g. Team Lunch)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="rounded-xl border border-[#E7E5E4] bg-[#FAF9F7] px-3 py-2 text-sm"
-            />
-            <select
-              value={restaurantId}
-              onChange={(e) => setRestaurantId(e.target.value)}
-              className="rounded-xl border border-[#E7E5E4] bg-[#FAF9F7] px-3 py-2 text-sm"
-            >
-              {restaurants.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
-            <input
-              type="number"
-              min={100}
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              placeholder="Shared budget ₹"
-              className="rounded-xl border border-[#E7E5E4] bg-[#FAF9F7] px-3 py-2 text-sm"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0">
+            <div className="min-w-0">
+              <label className="block text-xs font-medium text-[#78716C] mb-1">Group name</label>
+              <input
+                required
+                placeholder="e.g. Team Lunch"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full min-w-0 rounded-xl border border-[#E7E5E4] bg-[#FAF9F7] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-medium text-[#78716C] mb-1">Restaurant</label>
+              <select
+                value={restaurantId}
+                onChange={(e) => setRestaurantId(e.target.value)}
+                required
+                className="w-full min-w-0 rounded-xl border border-[#E7E5E4] bg-[#FAF9F7] px-3 py-2 text-sm"
+              >
+                {restaurants.length === 0 && <option value="">No open restaurants</option>}
+                {restaurants.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.cuisine})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label className="block text-xs font-medium text-[#78716C] mb-1">Shared budget (₹)</label>
+              <input
+                type="number"
+                min={100}
+                required
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                placeholder="1000"
+                className="w-full min-w-0 rounded-xl border border-[#E7E5E4] bg-[#FAF9F7] px-3 py-2 text-sm"
+              />
+            </div>
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-semibold px-5 py-2.5"
+            disabled={!name.trim() || !restaurantId}
+            className="rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5"
           >
             Create group
           </button>
