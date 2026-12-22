@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, Clock } from "lucide-react";
-import { apiRequest, Order } from "../api";
+import { apiRequest, Order, streamSSE } from "../api";
 import { AppShell } from "../components/AppShell";
 
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
@@ -63,22 +63,35 @@ export function OrdersPage() {
 export function OrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const [order, setOrder] = useState<Order | null>(null);
+  const [liveStatus, setLiveStatus] = useState<"connecting" | "live" | "closed">("connecting");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
-    try {
-      const data = await apiRequest<Order>(`/api/orders/${orderId}/track`);
-      setOrder(data);
-    } catch (err: any) {
-      setError(err?.message ?? "Could not load order");
-    }
-  };
-
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 5000);
-    return () => clearInterval(timer);
+    const controller = new AbortController();
+    setLiveStatus("connecting");
+
+    streamSSE(`/api/orders/${orderId}/stream`, {
+      method: "GET",
+      signal: controller.signal,
+      onEvent: ({ event, data }) => {
+        if (event === "order_status") {
+          setOrder(data as Order);
+          setLiveStatus(
+            data.status === "DELIVERED" || data.status === "CANCELLED" ? "closed" : "live"
+          );
+        }
+      },
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setLiveStatus("closed");
+        void apiRequest<Order>(`/api/orders/${orderId}/track`)
+          .then(setOrder)
+          .catch((err: any) => setError(err?.message ?? "Could not load order"));
+      }
+    });
+
+    return () => controller.abort();
   }, [orderId]);
 
   const handleCancel = async () => {
@@ -116,9 +129,16 @@ export function OrderDetailPage() {
                 <h1 className="text-xl font-bold text-[#292524]">{order.restaurant_name}</h1>
                 <p className="text-xs text-[#78716C] font-mono mt-0.5">{order.order_id}</p>
               </div>
-              <span className="rounded-full bg-orange-50 text-[#EA580C] px-3 py-1 text-xs font-semibold">
-                {order.status}
-              </span>
+              <div className="flex items-center gap-2">
+                {liveStatus === "live" && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-[#16A34A] px-2.5 py-0.5 text-[11px] font-semibold">
+                    ● Live
+                  </span>
+                )}
+                <span className="rounded-full bg-orange-50 text-[#EA580C] px-3 py-1 text-xs font-semibold">
+                  {order.status}
+                </span>
+              </div>
             </div>
 
             {order.status !== "CANCELLED" && (

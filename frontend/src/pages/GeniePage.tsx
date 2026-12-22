@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, Plus, Send, Sparkles, Utensils } from "lucide-react";
+import { CheckCircle2, Plus, Send, Sparkles, Square, Utensils } from "lucide-react";
 import {
   apiRequest,
   ChatConversation,
-  ChatMessageResponse,
   OrderPreview,
   Recommendation,
+  streamSSE,
   ToolTrace,
 } from "../api";
 import { useAuth } from "../AuthContext";
@@ -38,6 +38,7 @@ export function GeniePage() {
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const ensureConversation = async (): Promise<string> => {
     if (conversationId) return conversationId;
@@ -48,7 +49,14 @@ export function GeniePage() {
 
   useEffect(() => {
     void ensureConversation();
+    return () => abortRef.current?.abort();
   }, []);
+
+  const stopGenerating = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+  };
 
   const sendMessage = async (text: string) => {
     const cleaned = text.trim();
@@ -62,39 +70,66 @@ export function GeniePage() {
     }
 
     const tempUserId = `u-${Date.now()}`;
-    setMessages((prev) => [...prev, { id: tempUserId, role: "user", content: cleaned }]);
+    const tempAsstId = `a-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: tempUserId, role: "user", content: cleaned },
+      { id: tempAsstId, role: "assistant", content: "", tool_trace: [], recommendations: [] },
+    ]);
     setInput("");
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const cid = await ensureConversation();
-      const res = await apiRequest<ChatMessageResponse>(`/api/chat/conversations/${cid}/messages`, {
+      await streamSSE(`/api/chat/conversations/${cid}/stream`, {
         method: "POST",
         body: JSON.stringify({ message: cleaned }),
-      });
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: res.assistant_message_id,
-          role: "assistant",
-          content: res.response,
-          tool_trace: res.tool_trace,
-          recommendations: res.recommendations,
+        signal: controller.signal,
+        onEvent: ({ event, data }) => {
+          if (event === "tool_end") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === tempAsstId
+                  ? { ...m, tool_trace: [...(m.tool_trace ?? []), data as ToolTrace] }
+                  : m
+              )
+            );
+          } else if (event === "recommendations") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === tempAsstId
+                  ? { ...m, recommendations: data.recommendations ?? [] }
+                  : m
+              )
+            );
+          } else if (event === "cart_update" && data.cart) {
+            setCart(data.cart);
+          } else if (event === "text_delta") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === tempAsstId
+                  ? { ...m, content: `${m.content}${data.delta ?? ""}` }
+                  : m
+              )
+            );
+          } else if (event === "order_placed" && data.order_id) {
+            void refreshCart();
+            navigate(`/orders/${data.order_id}`);
+          } else if (event === "error") {
+            setError(data.message ?? "Streaming error");
+          }
         },
-      ]);
-
-      if (res.cart_summary) {
-        setCart(res.cart_summary);
-      } else {
-        await refreshCart();
-      }
-      if (res.order_result?.order_id) {
-        navigate(`/orders/${res.order_result.order_id}`);
-      }
+      });
+      await refreshCart();
     } catch (err: any) {
-      setError(err?.message ?? "Failed to send message");
+      if (err?.name !== "AbortError") {
+        setError(err?.message ?? "Failed to stream message");
+      }
     } finally {
       setSending(false);
+      abortRef.current = null;
     }
   };
 
@@ -122,7 +157,6 @@ export function GeniePage() {
       rightPanel={<CartPanel onReviewOrder={(p) => p && setPreview(p)} onError={(m) => setError(m)} />}
     >
       <div className="flex flex-col h-[calc(100vh-4rem)] max-w-3xl mx-auto px-4 lg:px-8 pt-6 pb-4">
-        {/* Header */}
         <div className="mb-4">
           <h1 className="text-2xl font-bold text-[#292524]">Genie AI</h1>
           <p className="text-sm text-[#78716C]">Your personal food-ordering assistant</p>
@@ -134,7 +168,6 @@ export function GeniePage() {
           </div>
         )}
 
-        {/* Messages Stream */}
         <div className="flex-1 overflow-y-auto space-y-5 pr-1">
           {messages.length === 0 && (
             <div className="rounded-2xl bg-white border border-[#E7E5E4] p-6 space-y-3">
@@ -168,7 +201,6 @@ export function GeniePage() {
                     <span className="text-sm font-bold text-[#292524]">Genie</span>
                   </div>
 
-                  {/* Tool activity badges */}
                   {m.tool_trace && m.tool_trace.length > 0 && (
                     <div className="space-y-1.5">
                       {m.tool_trace.map((t, idx) => (
@@ -189,11 +221,12 @@ export function GeniePage() {
                     </div>
                   )}
 
-                  <div className="text-sm text-[#292524] whitespace-pre-wrap leading-relaxed">
-                    {m.content}
-                  </div>
+                  {m.content && (
+                    <div className="text-sm text-[#292524] whitespace-pre-wrap leading-relaxed">
+                      {m.content}
+                    </div>
+                  )}
 
-                  {/* Structured recommendation cards */}
                   {m.recommendations && m.recommendations.length > 0 && (
                     <div className="space-y-2.5">
                       {m.recommendations.slice(0, 3).map((rec) => (
@@ -233,11 +266,10 @@ export function GeniePage() {
           ))}
 
           {sending && (
-            <div className="text-xs text-[#78716C] animate-pulse">Genie is checking live menus...</div>
+            <div className="text-xs text-[#78716C] animate-pulse">Streaming from Genie...</div>
           )}
         </div>
 
-        {/* Quick suggestions */}
         <div className="flex flex-wrap gap-2 py-3">
           {SUGGESTIONS.map((s) => (
             <button
@@ -251,7 +283,6 @@ export function GeniePage() {
           ))}
         </div>
 
-        {/* Composer */}
         <form
           onSubmit={(e: React.FormEvent) => {
             e.preventDefault();
@@ -266,18 +297,29 @@ export function GeniePage() {
             placeholder="Ask Genie anything about food..."
             className="w-full rounded-2xl bg-white border border-[#E7E5E4] pl-4 pr-14 py-3.5 text-sm text-[#292524] placeholder:text-[#78716C] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] shadow-sm"
           />
-          <button
-            type="submit"
-            disabled={sending || !input.trim()}
-            className="absolute right-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 p-2.5 text-white transition"
-            aria-label="Send message"
-          >
-            <Send className="h-4 w-4" />
-          </button>
+          {sending ? (
+            <button
+              type="button"
+              onClick={stopGenerating}
+              className="absolute right-2 rounded-xl bg-[#292524] hover:bg-black p-2.5 text-white transition"
+              aria-label="Stop generating"
+              title="Stop generating"
+            >
+              <Square className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="absolute right-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 p-2.5 text-white transition"
+              aria-label="Send message"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          )}
         </form>
       </div>
 
-      {/* Order Review Modal */}
       {preview && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">

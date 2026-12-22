@@ -280,3 +280,74 @@ export const COMMON_ALLERGENS = [
   "egg",
   "shellfish",
 ] as const;
+
+export interface SSEEvent {
+  event: string;
+  data: any;
+}
+
+export async function streamSSE(
+  path: string,
+  options: {
+    method?: "GET" | "POST";
+    body?: string;
+    signal?: AbortSignal;
+    onEvent: (ev: SSEEvent) => void;
+  }
+): Promise<void> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    Accept: "text/event-stream",
+  };
+  if (options.body) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body,
+    signal: options.signal,
+  });
+
+  if (!res.ok || !res.body) {
+    throw new ApiError(res.status, `Stream failed (${res.status})`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() ?? "";
+
+    for (const part of parts) {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of part.split("\n")) {
+        if (line.startsWith(":")) continue; // heartbeat
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      if (dataLines.length > 0) {
+        const raw = dataLines.join("\n");
+        try {
+          options.onEvent({ event: eventName, data: JSON.parse(raw) });
+        } catch {
+          options.onEvent({ event: eventName, data: raw });
+        }
+      }
+    }
+  }
+}

@@ -1,12 +1,9 @@
 # Project Status
 
-## Stages 1–8 — Complete
-## Stage 9: Real-Time Streaming, Preference Memory & Live Delivery Tracking — Complete
+## Stages 1–9B — Complete
 
-- [x] Added `user_preference_memory` table and `user_profiles.memory_enabled` via Alembic migration (`d192c17c5981_stage9_preference_memory.py`).
-- [x] Added authenticated Preference Memory API (`backend/app/routers/preferences.py`): `GET /api/preferences`, `PATCH /api/preferences/settings`, `DELETE /api/preferences/{pref_id}`, `DELETE /api/preferences`.
-- [x] Added SSE live order tracking stream: `GET /api/orders/{order_id}/stream` (initial snapshot, live lifecycle transitions, heartbeats, terminal cleanup).
-- [x] Added SSE Genie chat stream: `POST /api/chat/conversations/{conversation_id}/stream` (`message_start`, `tool_end`, `recommendations`, `cart_update`, `confirmation_required`, `high_value_confirmation_required`, `order_placed`, `text_delta`, `message_end`).
-- [x] Updated `ProfilePage.tsx` with the **"Genie remembers"** memory management panel (view, toggle, remove, clear).
-- [x] Preserved the light Twiggy Orange design system across all pages.
-- [ ] Stage 10 comprehensive evaluation & security benchmark pending approval.
+- [x] **Stage 9B**: Added authenticated `streamSSE` fetch helper (`frontend/src/api.ts`) handling partial network chunks, multiple events per chunk, heartbeats, and Bearer JWT headers.
+- [x] Wired `GeniePage.tsx` to `POST /api/chat/conversations/{id}/stream` with progressive `text_delta`, real-time `tool_end` badges, immediate `recommendations` and `cart_update` sync, generating indicator, and **Stop generating** button.
+- [x] Wired `OrdersPage.tsx` (`OrderDetailPage`) to `GET /api/orders/{order_id}/stream` with a live `● Live` SSE indicator, terminal state cleanup, and fallback polling on disconnect.
+- [x] `ProfilePage.tsx` includes the **"Genie remembers"** preference memory panel (view, toggle, remove, clear).
+- [x] Ready for Stage 10 comprehensive evaluation & security verification.
