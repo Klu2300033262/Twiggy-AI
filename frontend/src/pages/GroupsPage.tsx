@@ -644,9 +644,12 @@ export function GroupDetailPage() {
                 />
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
                   value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="Phone number"
+                  onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="10-digit phone number"
                   className="rounded-lg border border-[#E7E5E4] bg-white px-2.5 py-1.5 text-xs"
                 />
               </div>
@@ -709,9 +712,9 @@ export function GroupDetailPage() {
               </button>
               <button
                 type="button"
-                disabled={placing}
+                disabled={placing || (contactPhone.length > 0 && contactPhone.length !== 10)}
                 onClick={() => void handlePlaceGroup()}
-                className="flex-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white py-2.5 text-sm font-semibold"
+                className="flex-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white py-2.5 text-sm font-semibold"
               >
                 {placing
                   ? "Placing..."
