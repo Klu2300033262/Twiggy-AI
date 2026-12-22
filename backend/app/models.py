@@ -1,0 +1,271 @@
+"""Normalized SQLAlchemy 2.x ORM models for Twiggy Genie.
+
+All monetary values are stored as integer paise (`*_paise`) to avoid
+floating-point rounding errors. Original dataset IDs (`R001`-`R120`,
+`D0001`-`D3000`) are preserved verbatim.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def new_uuid() -> str:
+    return str(uuid.uuid4())
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_eval_user: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    profile: Mapped[UserProfile | None] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    addresses: Mapped[list[UserAddress]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profiles"
+    __table_args__ = (
+        CheckConstraint("diet IN ('veg', 'jain', 'eggetarian', 'nonveg')", name="ck_user_profiles_diet"),
+        CheckConstraint("default_budget_paise IS NULL OR default_budget_paise > 0", name="ck_user_profiles_budget_pos"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True
+    )
+    city: Mapped[str] = mapped_column(String(64), nullable=False, default="Bengaluru")
+    diet: Mapped[str] = mapped_column(String(20), nullable=False, default="veg")
+    allergens: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    allergens_raw: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    default_budget_paise: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    user: Mapped[User] = relationship(back_populates="profile")
+
+
+class UserAddress(Base):
+    __tablename__ = "user_addresses"
+    __table_args__ = (
+        Index("ix_user_addresses_user_default", "user_id", "is_default"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(64), nullable=False, default="Home")
+    address_line: Mapped[str] = mapped_column(String(255), nullable=False)
+    city: Mapped[str] = mapped_column(String(64), nullable=False)
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lng: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    user: Mapped[User] = relationship(back_populates="addresses")
+
+
+class Restaurant(Base):
+    __tablename__ = "restaurants"
+    __table_args__ = (
+        CheckConstraint("rating >= 0 AND rating <= 5", name="ck_restaurants_rating"),
+        CheckConstraint("price_band >= 1 AND price_band <= 4", name="ck_restaurants_price_band"),
+        Index("ix_restaurants_city_cuisine_open", "city", "cuisine", "is_open"),
+    )
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    city: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    cuisine: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lng: Mapped[float] = mapped_column(Float, nullable=False)
+    rating: Mapped[float] = mapped_column(Float, nullable=False)
+    open_hours: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    price_band: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    dishes: Mapped[list[Dish]] = relationship(back_populates="restaurant", cascade="all, delete-orphan")
+
+
+class Dish(Base):
+    __tablename__ = "dishes"
+    __table_args__ = (
+        CheckConstraint("veg_type IN ('veg', 'egg', 'nonveg')", name="ck_dishes_veg_type"),
+        CheckConstraint("spice_level >= 0 AND spice_level <= 5", name="ck_dishes_spice_level"),
+        CheckConstraint("price_paise > 0", name="ck_dishes_price_pos"),
+        CheckConstraint("prep_minutes > 0", name="ck_dishes_prep_pos"),
+        CheckConstraint("rating >= 0 AND rating <= 5", name="ck_dishes_rating"),
+        Index("ix_dishes_restaurant_veg_jain", "restaurant_id", "veg_type", "jain_friendly"),
+    )
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    restaurant_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    veg_type: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    jain_friendly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    spice_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    allergens: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    prep_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    rating: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    restaurant: Mapped[Restaurant] = relationship(back_populates="dishes")
+
+
+class Cart(Base):
+    __tablename__ = "carts"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'converted', 'abandoned')", name="ck_carts_status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    items: Mapped[list[CartItem]] = relationship(back_populates="cart", cascade="all, delete-orphan")
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        UniqueConstraint("cart_id", "dish_id", name="uq_cart_items_cart_dish"),
+        CheckConstraint("quantity > 0", name="ck_cart_items_quantity_pos"),
+        CheckConstraint("unit_price_paise > 0", name="ck_cart_items_unit_price_pos"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    cart_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("carts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dish_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("dishes.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    unit_price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    cart: Mapped[Cart] = relationship(back_populates="items")
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint("total_paise >= 0", name="ck_orders_total_nonneg"),
+        CheckConstraint(
+            "status IN ('pending_confirmation', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled')",
+            name="ck_orders_status",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    restaurant_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("restaurants.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    address_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("user_addresses.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_confirmation")
+    total_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    items: Mapped[list[OrderItem]] = relationship(back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_order_items_quantity_pos"),
+        CheckConstraint("unit_price_paise > 0", name="ck_order_items_unit_price_pos"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    order_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dish_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("dishes.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    dish_name: Mapped[str] = mapped_column(String(180), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    order: Mapped[Order] = relationship(back_populates="items")
+
+
+class OrderConfirmation(Base):
+    __tablename__ = "order_confirmations"
+    __table_args__ = (
+        CheckConstraint(
+            "confirmation_type IN ('standard', 'high_value')",
+            name="ck_order_confirmations_type",
+        ),
+        CheckConstraint("confirmed_total_paise >= 0", name="ck_order_confirmations_total_nonneg"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    order_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    confirmation_type: Mapped[str] = mapped_column(String(24), nullable=False, default="standard")
+    confirmed_total_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

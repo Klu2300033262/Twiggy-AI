@@ -4,11 +4,12 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.database import engine
+from app.routers import addresses, auth, eval as eval_router, profile
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
-    description="Twiggy Genie Commerce API (Stage 1: project setup and health check).",
+    version="0.2.0",
+    description="Twiggy Genie Commerce API (Stage 2: Database, Auth, Profiles, Eval Tokens).",
 )
 
 app.add_middleware(
@@ -18,6 +19,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth.router)
+app.include_router(profile.router)
+app.include_router(addresses.router)
+app.include_router(eval_router.router)
 
 
 @app.get("/health", tags=["system"])
@@ -34,6 +40,6 @@ def health_check():
         "status": "ok",
         "service": settings.app_name,
         "environment": settings.app_env,
-        "version": "0.1.0",
+        "version": "0.2.0",
         "database": db_status,
     }

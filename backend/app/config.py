@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy_genie"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    jwt_secret_key: str = "dev-insecure-change-me-in-env-at-least-32-chars"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
+
     model_config = SettingsConfigDict(
         env_file=(".env", str(ROOT_ENV)),
         env_file_encoding="utf-8",

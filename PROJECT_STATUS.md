@@ -2,16 +2,14 @@
 
 ## Stage 1: Project Setup and Dataset Analysis — Complete
 ## Stage 1B: Environment Setup and Runtime Verification — Complete
+## Stage 2: Database, Authentication and User Profiles — Complete
 
-- [x] Verified Python `3.11.0`, pip `26.2.1`, Node.js `v24.22.1`, npm `11.19.1`, Docker `28.3.2`, Docker Compose `v2.38.2-desktop.1`, Git `2.50.0.windows.2`.
-- [x] Created isolated `.venv` and installed backend requirements + `pytest`.
-- [x] Installed frontend dependencies (`npm.cmd install`) and preserved `frontend/package-lock.json`.
-- [x] Created local `.env` from `.env.example` (ignored by Git).
-- [x] Started PostgreSQL (`postgres:16-alpine`) via Docker Compose; verified `SELECT 1;` returns `1`.
-- [x] Verified Alembic connects to PostgreSQL (`Context impl PostgresqlImpl.`).
-- [x] Verified live FastAPI `GET /health` returns HTTP 200 with `"database": "connected"` and `GET /docs` returns HTTP 200.
-- [x] Verified `npm.cmd run build` completes cleanly (exit 0).
-- [x] Updated `docs/DATASET_ANALYSIS.md` and `AGENTS.md` with implementation rules and Stage 3 distance-based ETA plan.
-- [x] Ran `data/scripts/validate_dataset.py` (exit 0) and `pytest -v` (4 passed, 0 failed).
-- [ ] Live browser visual verification of the Vite UI was not run in this session (build verified, backend API & CORS configured).
-- [ ] Awaiting approval before proceeding to Stage 2.
+- [x] Normalized SQLAlchemy models for 10 tables (`users`, `user_profiles`, `user_addresses`, `restaurants`, `dishes`, `carts`, `cart_items`, `orders`, `order_items`, `order_confirmations`).
+- [x] Initial Alembic migration (`c2264e2eb95e_initial_schema.py`) generated and applied (`alembic upgrade head`).
+- [x] Idempotent dataset seeding script (`backend/scripts/seed_dataset.py`) verified across two consecutive runs (`120` restaurants, `3,000` dishes).
+- [x] Argon2id + JWT authentication (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`) with reusable `get_current_user` dependency.
+- [x] Profile API (`GET /api/profile`, `PATCH /api/profile`) supporting `veg`, `jain`, `eggetarian`, `nonveg`, allergen alias normalization, and integer-paise budget storage.
+- [x] Address CRUD & default address API (`/api/addresses`) with owner-only isolation.
+- [x] Mandatory evaluation token endpoint (`POST /api/eval/token`) creating a fresh isolated user per request and returning `{"token": "..."}`.
+- [x] Automated pytest suite covering auth, profiles, addresses, eval tokens, DB counts, and Stage 1 regressions.
+- [ ] Awaiting approval before proceeding to Stage 3.
