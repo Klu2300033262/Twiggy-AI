@@ -13,6 +13,7 @@ from app.routers import (
     cart,
     chat,
     eval as eval_router,
+    groups,
     orders,
     preferences,
     profile,
@@ -50,6 +51,7 @@ app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(chat.router)
 app.include_router(preferences.router)
+app.include_router(groups.router)
 
 app.mount("/mcp", get_mcp_asgi_app())
 

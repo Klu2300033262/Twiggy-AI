@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   Sparkles,
   SlidersHorizontal,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../AuthContext";
@@ -42,6 +43,7 @@ export function AppShell({ children, rightPanel, onSearch }: AppShellProps) {
     { to: "/discover", label: "Discover", icon: Compass },
     { to: "/genie", label: "Genie AI", icon: Sparkles },
     { to: "/orders", label: "My orders", icon: ShoppingBag },
+    { to: "/groups", label: "Group orders", icon: Users },
     { to: "/profile", label: "Saved preferences", icon: SlidersHorizontal },
   ];
 

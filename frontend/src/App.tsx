@@ -6,6 +6,7 @@ import { CartPanel } from "./components/CartPanel";
 import { LoginPage, OnboardingPage, SignupPage } from "./pages/AuthPages";
 import { DiscoverPage } from "./pages/DiscoverPage";
 import { GeniePage } from "./pages/GeniePage";
+import { GroupDetailPage, GroupJoinPage, GroupsPage } from "./pages/GroupsPage";
 import { OrderDetailPage, OrdersPage } from "./pages/OrdersPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RestaurantPage } from "./pages/RestaurantPage";
@@ -101,6 +102,30 @@ export default function App() {
             element={
               <Protected>
                 <OrderDetailPage />
+              </Protected>
+            }
+          />
+          <Route
+            path="/groups"
+            element={
+              <Protected>
+                <GroupsPage />
+              </Protected>
+            }
+          />
+          <Route
+            path="/groups/:groupId"
+            element={
+              <Protected>
+                <GroupDetailPage />
+              </Protected>
+            }
+          />
+          <Route
+            path="/group/join/:inviteToken"
+            element={
+              <Protected>
+                <GroupJoinPage />
               </Protected>
             }
           />

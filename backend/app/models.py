@@ -347,6 +347,105 @@ class UserPreferenceMemory(Base):
     )
 
 
+class GroupOrder(Base):
+    __tablename__ = "group_orders"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('OPEN', 'LOCKED', 'ORDERED', 'CANCELLED', 'EXPIRED')",
+            name="ck_group_orders_status",
+        ),
+        CheckConstraint("budget_paise > 0", name="ck_group_orders_budget_pos"),
+        CheckConstraint("cart_version >= 1", name="ck_group_orders_version_pos"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    host_user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    restaurant_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("restaurants.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    address_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("user_addresses.id", ondelete="SET NULL"), nullable=True
+    )
+    budget_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="OPEN")
+    cart_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    final_order_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("orders.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    members: Mapped[list[GroupMember]] = relationship(
+        back_populates="group", cascade="all, delete-orphan"
+    )
+    items: Mapped[list[GroupCartItem]] = relationship(
+        back_populates="group", cascade="all, delete-orphan"
+    )
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    __table_args__ = (
+        UniqueConstraint("group_id", "user_id", name="uq_group_members_group_user"),
+        CheckConstraint("role IN ('HOST', 'MEMBER')", name="ck_group_members_role"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    group_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("group_orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="MEMBER")
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    group: Mapped[GroupOrder] = relationship(back_populates="members")
+
+
+class GroupInvite(Base):
+    __tablename__ = "group_invites"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    group_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("group_orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class GroupCartItem(Base):
+    __tablename__ = "group_cart_items"
+    __table_args__ = (
+        UniqueConstraint("group_id", "user_id", "dish_id", name="uq_group_cart_item_user_dish"),
+        CheckConstraint("quantity > 0", name="ck_group_cart_items_qty_pos"),
+        CheckConstraint("unit_price_paise > 0", name="ck_group_cart_items_price_pos"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    group_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("group_orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dish_id: Mapped[str] = mapped_column(
+        String(16), ForeignKey("dishes.id", ondelete="RESTRICT"), nullable=False
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    unit_price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    group: Mapped[GroupOrder] = relationship(back_populates="items")
+
+
 class OrderConfirmation(Base):
     __tablename__ = "order_confirmations"
     __table_args__ = (
