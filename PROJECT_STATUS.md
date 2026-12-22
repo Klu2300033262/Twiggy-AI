@@ -8,9 +8,12 @@
 ## Stage 5: Order Confirmation, Placement, Cancellation & Lifecycle — Complete
 ## Stage 6: Authenticated Remote MCP Server — Complete
 ## Stage 6B: Live MCP Integration Verification & Compatibility — Complete
+## Stage 7: Genie AI Agent (LangGraph + Gemini + Live MCP) — Complete (GEMINI_API_KEY pending for live LLM calls)
 
-- [x] Verified installed official Python MCP SDK (`mcp 2.4.0`) server & client APIs (`MCPServer`, `streamable_http_client`, `create_mcp_http_client`).
-- [x] Fixed `backend/scripts/mcp_smoke_test.py` to use `mcp 2.4.0`'s `streamable_http_client` + `create_mcp_http_client`.
-- [x] Corrective Alembic migration `e7a1c2d3f4b5_fix_orders_status_check.py` applied (`head`).
-- [x] All 31 Stage 1–6 automated tests verified passing.
-- [ ] Awaiting approval before proceeding to Stage 7.
+- [x] Installed `langgraph 1.3.5` and `langchain-google-genai 4.6.1`.
+- [x] Added `conversations` and `conversation_messages` tables via Alembic migration (`c9124fdc533f_stage7_conversations.py`).
+- [x] Built modular `backend/app/agent/` package (`prompts.py`, `safety.py`, `mcp_client.py`, `graph.py`).
+- [x] Added authenticated `/api/chat/conversations` endpoints (`backend/app/routers/chat.py`) with cross-user isolation and conversation persistence.
+- [x] All 33 Stage 1–7 automated tests passing (`pytest -v tests/`).
+- [ ] Live Gemini tool-calling smoke test pending user adding `GEMINI_API_KEY` to local `.env`.
+- [ ] Awaiting approval before proceeding to Stage 8 (Light Twiggy Orange Frontend UI).

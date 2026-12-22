@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.database import engine
 from app.mcp_server import get_mcp_asgi_app, mcp
-from app.routers import addresses, auth, cart, eval as eval_router, orders, profile, restaurants
+from app.routers import addresses, auth, cart, chat, eval as eval_router, orders, profile, restaurants
 
 
 @asynccontextmanager
@@ -18,8 +18,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.6.0",
-    description="Twiggy Genie Commerce API + Authenticated Remote MCP Server (/mcp).",
+    version="0.7.0",
+    description="Twiggy Genie Commerce API + Authenticated Remote MCP Server + Genie Agent.",
     lifespan=lifespan,
 )
 
@@ -38,6 +38,7 @@ app.include_router(eval_router.router)
 app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+app.include_router(chat.router)
 
 app.mount("/mcp", get_mcp_asgi_app())
 

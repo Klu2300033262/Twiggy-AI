@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     sim_preparing_seconds: int = 15
     sim_out_for_delivery_seconds: int = 20
 
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    mcp_server_url: str = "http://127.0.0.1:8000/mcp"
+    agent_max_tool_calls: int = 12
+    agent_max_iterations: int = 15
+    agent_timeout_seconds: int = 60
+
     model_config = SettingsConfigDict(
         env_file=(".env", str(ROOT_ENV)),
         env_file_encoding="utf-8",
