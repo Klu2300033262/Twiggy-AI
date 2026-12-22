@@ -1,6 +1,6 @@
 # Project Status
 
-## Stages 1–10B — Complete
+## Stages 1–10C — Complete
 
 - [x] **Stages 1–1B**: Monorepo, official `twiggy_genie_v1` dataset preserved & validated, PostgreSQL 16 + Alembic + FastAPI + Vite verified.
 - [x] **Stage 2**: 10-table schema, idempotent seeding (`120` restaurants, `3,000` dishes), Argon2id + JWT auth, profiles, addresses, `POST /api/eval/token`.
@@ -11,5 +11,4 @@
 - [x] **Stage 7–7C**: Gemini (`gemini-3.5-flash-lite`) + MCP agent runner, deterministic consent gate, persistent conversations, and verified active conversation budget fix (`INR 300` blocked `INR 368`, final order `INR 184`).
 - [x] **Stage 8**: Light Twiggy Orange React + Vite + TypeScript + Tailwind frontend matching the reference mockup.
 - [x] **Stage 9–9B**: SSE streaming for chat (`POST /api/chat/conversations/{id}/stream`) and order tracking (`GET /api/orders/{order_id}/stream`), Preference Memory API + **"Genie remembers"** UI.
-- [x] **Stage 10–10B**: Deterministic test suite passing (**36 passed, 1 warning in 9.63s**), official intent evaluation runner executed live on 6 official intents (**6/6 passed, 0 violations, avg_tools=2.83, mean_latency=17716.2ms**), saved in `evaluation/results/initial_results.{json,csv}` and `evaluation/reports/evaluation_summary.md`.
-- [ ] Full 40-intent benchmark (`--all`) and token usage cost tracking remain optional follow-ups before Stage 11.
+- [x] **Stage 10–10C**: Deterministic test suite passing (**36 passed, 1 warning**), `/health` aligned to `0.9.0`, and **all 40/40 official intents evaluated live** (`100.0%` pass, `0` violations, `0` unauthorized orders, `avg_tools=2.83`, `mean=17,821.5ms`, `median=17,218.5ms`, `p95=29,578.0ms`).
