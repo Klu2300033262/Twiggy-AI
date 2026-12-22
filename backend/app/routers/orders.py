@@ -1,0 +1,77 @@
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import User
+from app.security import get_current_user
+from app.services.orders import cancel_order, get_order, list_orders, place_order, preview_order
+
+router = APIRouter(prefix="/api/orders", tags=["orders"])
+
+
+class PlaceOrderRequest(BaseModel):
+    confirmation_id: str | None = None
+    high_value_challenge_id: str | None = None
+
+
+class CancelOrderRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=255)
+
+
+@router.post("/preview")
+def order_preview(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return preview_order(db, current_user.id)
+
+
+@router.post("/place")
+def order_place(
+    payload: PlaceOrderRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return place_order(
+        db=db,
+        user_id=current_user.id,
+        confirmation_id=payload.confirmation_id,
+        high_value_challenge_id=payload.high_value_challenge_id,
+    )
+
+
+@router.get("")
+def orders_list(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return list_orders(db, current_user.id)
+
+
+@router.get("/{order_id}")
+def order_detail(
+    order_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_order(db, current_user.id, order_id)
+
+
+@router.get("/{order_id}/track")
+def order_track(
+    order_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_order(db, current_user.id, order_id)
+
+
+@router.post("/{order_id}/cancel")
+def order_cancel(
+    order_id: str,
+    payload: CancelOrderRequest = CancelOrderRequest(),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return cancel_order(db, current_user.id, order_id, reason=payload.reason)

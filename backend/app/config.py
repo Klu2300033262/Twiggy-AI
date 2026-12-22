@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
 
+    confirmation_ttl_seconds: int = 300
+    high_value_threshold_paise: int = 200000
+    sim_placed_seconds: int = 5
+    sim_accepted_seconds: int = 5
+    sim_preparing_seconds: int = 15
+    sim_out_for_delivery_seconds: int = 20
+
     model_config = SettingsConfigDict(
         env_file=(".env", str(ROOT_ENV)),
         env_file_encoding="utf-8",

@@ -205,7 +205,7 @@ class Order(Base):
     __table_args__ = (
         CheckConstraint("total_paise >= 0", name="ck_orders_total_nonneg"),
         CheckConstraint(
-            "status IN ('pending_confirmation', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled')",
+            "status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')",
             name="ck_orders_status",
         ),
     )
@@ -214,20 +214,37 @@ class Order(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    source_cart_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    source_cart_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     restaurant_id: Mapped[str] = mapped_column(
         String(16), ForeignKey("restaurants.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     address_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("user_addresses.id", ondelete="SET NULL"), nullable=True
     )
-    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_confirmation")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="PLACED")
+    address_snapshot: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    diet_snapshot: Mapped[str] = mapped_column(String(20), nullable=False, default="veg")
+    allergens_snapshot: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    budget_paise_snapshot: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subtotal_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    prep_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    travel_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    eta_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_transition_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancellation_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
 
     items: Mapped[list[OrderItem]] = relationship(back_populates="order", cascade="all, delete-orphan")
+    events: Mapped[list[OrderStatusEvent]] = relationship(
+        back_populates="order", cascade="all, delete-orphan"
+    )
 
 
 class OrderItem(Base):
@@ -247,8 +264,30 @@ class OrderItem(Base):
     dish_name: Mapped[str] = mapped_column(String(180), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    line_total_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    veg_type_snapshot: Mapped[str] = mapped_column(String(16), nullable=False, default="veg")
+    jain_friendly_snapshot: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    allergens_snapshot: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
 
     order: Mapped[Order] = relationship(back_populates="items")
+
+
+class OrderStatusEvent(Base):
+    __tablename__ = "order_status_events"
+    __table_args__ = (
+        UniqueConstraint("order_id", "new_status", name="uq_order_status_events_order_status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    order_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    previous_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    new_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    message: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    order: Mapped[Order] = relationship(back_populates="events")
 
 
 class OrderConfirmation(Base):
@@ -258,16 +297,28 @@ class OrderConfirmation(Base):
             "confirmation_type IN ('standard', 'high_value')",
             name="ck_order_confirmations_type",
         ),
+        CheckConstraint(
+            "state IN ('pending', 'awaiting_high_value', 'consumed', 'invalidated')",
+            name="ck_order_confirmations_state",
+        ),
         CheckConstraint("confirmed_total_paise >= 0", name="ck_order_confirmations_total_nonneg"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
-    order_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    challenge_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    order_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("orders.id", ondelete="SET NULL"), nullable=True, index=True
     )
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    cart_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    cart_version: Mapped[int] = mapped_column(Integer, nullable=False)
     confirmation_type: Mapped[str] = mapped_column(String(24), nullable=False, default="standard")
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
     confirmed_total_paise: Mapped[int] = mapped_column(Integer, nullable=False)
-    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
