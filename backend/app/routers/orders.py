@@ -77,10 +77,13 @@ async def order_stream(
     order_id: str,
     request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ):
-    # Verify ownership before opening SSE stream
-    initial = get_order(db, current_user.id, order_id)
+    # Use a short-lived session and release all DB locks before streaming
+    init_db = SessionLocal()
+    try:
+        initial = get_order(init_db, current_user.id, order_id)
+    finally:
+        init_db.close()
 
     async def event_generator():
         event_id = 1
