@@ -207,3 +207,24 @@ def test_default_mcp_server_url_uses_port_env(monkeypatch):
 
     monkeypatch.setenv("PORT", "10000")
     assert _default_mcp_server_url() == "http://127.0.0.1:10000/mcp"
+
+
+def test_mcp_client_port_fallback_on_connection_error(monkeypatch):
+    from app.agent import mcp_client
+
+    calls: list[str] = []
+
+    async def _fake_invoke(target_url: str, tool_name: str, arguments: dict, headers: dict):
+        calls.append(target_url)
+        if target_url == "http://127.0.0.1:8000/mcp":
+            raise ConnectionError("port 8000 closed")
+        return {"ok": True, "data": {"items": [], "total_quantity": 0, "total_inr": 0}}
+
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.setattr(mcp_client.settings, "mcp_server_url", "http://127.0.0.1:8000/mcp")
+    monkeypatch.setattr(mcp_client, "_invoke_once", _fake_invoke)
+
+    payload, trace = asyncio.run(mcp_client.call_mcp_tool("view_cart", {}, "tok"))
+    assert payload["ok"] is True
+    assert trace["status"] == "success"
+    assert calls == ["http://127.0.0.1:8000/mcp", "http://127.0.0.1:10000/mcp"]

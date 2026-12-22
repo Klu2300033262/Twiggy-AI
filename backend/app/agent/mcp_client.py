@@ -8,6 +8,8 @@ commerce operations and never imports commerce service functions directly.
 from __future__ import annotations
 
 import json
+import logging
+import os
 import time
 from typing import Any
 
@@ -15,6 +17,8 @@ from mcp import ClientSession
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
 from app.config import settings
+
+logger = logging.getLogger("twiggy_genie.mcp_client")
 
 
 def _extract_json(result) -> dict[str, Any]:
@@ -24,6 +28,20 @@ def _extract_json(result) -> dict[str, Any]:
         except json.JSONDecodeError:
             return {"ok": False, "error": {"code": "INVALID_TOOL_RESPONSE", "message": "Non-JSON tool response."}}
     return {"ok": False, "error": {"code": "EMPTY_TOOL_RESPONSE", "message": "Empty tool response."}}
+
+
+async def _invoke_once(
+    target_url: str,
+    tool_name: str,
+    arguments: dict[str, Any],
+    headers: dict[str, str],
+) -> dict[str, Any]:
+    async with create_mcp_http_client(headers=headers) as mcp_http:
+        async with streamable_http_client(target_url, http_client=mcp_http) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                raw_result = await session.call_tool(tool_name, arguments)
+                return _extract_json(raw_result)
 
 
 async def call_mcp_tool(
@@ -46,25 +64,48 @@ async def call_mcp_tool(
     }
 
     try:
-        async with create_mcp_http_client(headers=headers) as mcp_http:
-            async with streamable_http_client(target_url, http_client=mcp_http) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    raw_result = await session.call_tool(tool_name, arguments)
-                    payload = _extract_json(raw_result)
+        payload = await _invoke_once(target_url, tool_name, arguments, headers)
     except Exception as exc:
-        duration_ms = round((time.monotonic() - start) * 1000, 1)
-        return (
-            {"ok": False, "error": {"code": "MCP_CONNECTION_ERROR", "message": str(exc)}},
-            {
-                "tool": tool_name,
-                "arguments": sanitized_args,
-                "status": "error",
-                "duration_ms": duration_ms,
-                "error_code": "MCP_CONNECTION_ERROR",
-                "summary": "Failed to reach MCP server.",
-            },
-        )
+        port = os.getenv("PORT", "").strip()
+        fallback_url = f"http://127.0.0.1:{port}/mcp" if port else None
+        if fallback_url and fallback_url != target_url and mcp_url is None:
+            logger.warning(
+                "MCP call to %s failed (%s: %s); retrying via local PORT %s",
+                target_url,
+                type(exc).__name__,
+                exc,
+                port,
+            )
+            try:
+                payload = await _invoke_once(fallback_url, tool_name, arguments, headers)
+            except Exception as fb_exc:
+                duration_ms = round((time.monotonic() - start) * 1000, 1)
+                logger.error("MCP fallback %s also failed (%s: %s)", fallback_url, type(fb_exc).__name__, fb_exc)
+                return (
+                    {"ok": False, "error": {"code": "MCP_CONNECTION_ERROR", "message": str(fb_exc)}},
+                    {
+                        "tool": tool_name,
+                        "arguments": sanitized_args,
+                        "status": "error",
+                        "duration_ms": duration_ms,
+                        "error_code": "MCP_CONNECTION_ERROR",
+                        "summary": f"Failed to reach MCP server ({type(fb_exc).__name__}).",
+                    },
+                )
+        else:
+            duration_ms = round((time.monotonic() - start) * 1000, 1)
+            logger.error("MCP call to %s failed (%s: %s)", target_url, type(exc).__name__, exc)
+            return (
+                {"ok": False, "error": {"code": "MCP_CONNECTION_ERROR", "message": str(exc)}},
+                {
+                    "tool": tool_name,
+                    "arguments": sanitized_args,
+                    "status": "error",
+                    "duration_ms": duration_ms,
+                    "error_code": "MCP_CONNECTION_ERROR",
+                    "summary": f"Failed to reach MCP server ({type(exc).__name__}).",
+                },
+            )
 
     duration_ms = round((time.monotonic() - start) * 1000, 1)
     ok = bool(payload.get("ok"))
