@@ -7,7 +7,6 @@ import {
   Menu,
   MessageSquarePlus,
   Search,
-  Settings,
   ShoppingBag,
   Sparkles,
   SlidersHorizontal,
@@ -44,7 +43,6 @@ export function AppShell({ children, rightPanel, onSearch }: AppShellProps) {
     { to: "/genie", label: "Genie AI", icon: Sparkles },
     { to: "/orders", label: "My orders", icon: ShoppingBag },
     { to: "/profile", label: "Saved preferences", icon: SlidersHorizontal },
-    { to: "/settings", label: "Settings", icon: Settings },
   ];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
