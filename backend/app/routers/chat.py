@@ -1,14 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.agent.graph import genie_graph
+from app.agent.runner import run_genie_turn
 from app.database import get_db
 from app.models import Conversation, ConversationMessage, User
 from app.security import ensure_owner, get_current_user
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
+_bearer = HTTPBearer(auto_error=False)
 
 
 class SendMessageRequest(BaseModel):
@@ -81,20 +83,27 @@ def get_conversation(
 
 
 @router.post("/conversations/{conversation_id}/messages")
-def send_message(
+async def send_message(
     conversation_id: str,
     payload: SendMessageRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     conv = db.scalar(
         select(Conversation)
+        .options(selectinload(Conversation.messages))
         .where(Conversation.id == conversation_id)
         .with_for_update()
     )
     if conv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     ensure_owner(conv.user_id, current_user)
+
+    history = [
+        {"role": m.role, "content": m.content}
+        for m in sorted(conv.messages, key=lambda x: (x.created_at, x.id))
+    ]
 
     user_msg = ConversationMessage(
         conversation_id=conv.id,
@@ -105,25 +114,27 @@ def send_message(
     db.add(user_msg)
     db.flush()
 
-    result = genie_graph.invoke(
-        {
-            "conversation_id": conv.id,
-            "user_id": current_user.id,
-            "user_message": payload.message.strip(),
-            "agent_state": conv.agent_state,
-            "pending_confirmation_id": conv.pending_confirmation_id,
-            "pending_high_value_challenge_id": conv.pending_high_value_challenge_id,
-            "previewed_this_turn": False,
-            "tool_traces": [],
-        }
+    bearer_token = credentials.credentials if credentials else ""
+    result = await run_genie_turn(
+        user_message=payload.message.strip(),
+        bearer_token=bearer_token,
+        agent_state=conv.agent_state,
+        context=dict(conv.context or {}),
+        pending_confirmation_id=conv.pending_confirmation_id,
+        pending_high_value_challenge_id=conv.pending_high_value_challenge_id,
+        history_messages=history,
     )
 
-    conv.agent_state = result.get("agent_state", conv.agent_state)
+    conv.agent_state = result["agent_state"]
+    conv.context = result["context"]
+    conv.pending_confirmation_id = result["pending_confirmation_id"]
+    conv.pending_high_value_challenge_id = result["pending_high_value_challenge_id"]
+
     asst_msg = ConversationMessage(
         conversation_id=conv.id,
         role="assistant",
-        content=result.get("response", ""),
-        tool_trace=result.get("tool_traces", []),
+        content=result["response"],
+        tool_trace=result["tool_trace"],
     )
     db.add(asst_msg)
     db.commit()
@@ -137,5 +148,9 @@ def send_message(
         "response": asst_msg.content,
         "agent_state": conv.agent_state,
         "tool_trace": asst_msg.tool_trace,
-        "error": result.get("error"),
+        "recommendations": result["recommendations"],
+        "cart_summary": result["cart_summary"],
+        "confirmation_summary": result["confirmation_summary"],
+        "order_result": result["order_result"],
+        "error": result["error"],
     }
