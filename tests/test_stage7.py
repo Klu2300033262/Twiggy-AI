@@ -56,7 +56,26 @@ def test_deterministic_consent_gate():
     assert is_explicit_order_confirmation("I was asking about the price", STATE_AWAITING_CONFIRMATION) is False
 
 
-def test_chat_conversations_persistence_and_isolation():
+def test_chat_conversations_persistence_and_isolation(monkeypatch):
+    from app.routers import chat as chat_router
+
+    async def _fake_turn(**_kwargs):
+        return {
+            "response": "Mocked Genie response for deterministic test.",
+            "agent_state": "BROWSING",
+            "context": {},
+            "pending_confirmation_id": None,
+            "pending_high_value_challenge_id": None,
+            "tool_trace": [],
+            "recommendations": [],
+            "cart_summary": None,
+            "confirmation_summary": None,
+            "order_result": None,
+            "error": None,
+        }
+
+    monkeypatch.setattr(chat_router, "run_genie_turn", _fake_turn)
+
     h1, u1 = _eval_headers()
     h2, u2 = _eval_headers()
     try:
@@ -65,7 +84,6 @@ def test_chat_conversations_persistence_and_isolation():
         conv_id = c.json()["conversation_id"]
         assert c.json()["agent_state"] == "BROWSING"
 
-        # Send message (handles missing GEMINI_API_KEY gracefully without fabricating response)
         msg = client.post(
             f"/api/chat/conversations/{conv_id}/messages",
             headers=h1,
