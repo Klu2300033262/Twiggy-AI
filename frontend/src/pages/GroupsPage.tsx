@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, Copy, Minus, Plus, Trash2, Users } from "lucide-react";
-import { apiRequest, Dish, Restaurant, streamSSE } from "../api";
+import { AlertTriangle, Copy, MapPin, Minus, Phone, Plus, Trash2, Users } from "lucide-react";
+import { Address, apiRequest, Dish, Restaurant, streamSSE } from "../api";
 import { useAuth } from "../AuthContext";
 import { AppShell } from "../components/AppShell";
 
@@ -194,6 +194,24 @@ export function GroupDetailPage() {
   const [preview, setPreview] = useState<GroupPreview | null>(null);
   const [placing, setPlacing] = useState(false);
   const [highValueChallenge, setHighValueChallenge] = useState<string | null>(null);
+
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [contactName, setContactName] = useState(user?.name ?? "");
+  const [contactPhone, setContactPhone] = useState("");
+  const [instructions, setInstructions] = useState("");
+
+  useEffect(() => {
+    void apiRequest<Address[]>("/api/addresses")
+      .then((list) => {
+        setAddresses(list);
+        const def = list.find((a) => a.is_default) ?? list[0];
+        if (def) setSelectedAddressId(def.id);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
 
   const isHost = Boolean(group && user && group.host_user_id === user.id);
 
@@ -565,14 +583,82 @@ export function GroupDetailPage() {
         )}
       </div>
 
-      {/* Host Group Order Review Modal */}
+      {/* Host Group Order Review Modal (Swiggy/Zomato-style) */}
       {preview && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 space-y-4 shadow-xl border border-[#E7E5E4] my-6">
             <h2 className="text-lg font-bold text-[#292524]">Review group order</h2>
             <p className="text-xs text-[#78716C]">
               {preview.group.name} · {preview.group.restaurant_name}
             </p>
+
+            {/* Delivery Address */}
+            <div className="rounded-xl bg-[#FAF9F7] border border-[#E7E5E4] p-3.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#292524] flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-[#F97316]" /> Delivery address
+                </span>
+                <Link
+                  to="/profile"
+                  onClick={() => setPreview(null)}
+                  className="text-[11px] font-semibold text-[#EA580C] hover:underline"
+                >
+                  {addresses.length > 0 ? "Manage addresses" : "+ Add address"}
+                </Link>
+              </div>
+              {addresses.length > 0 ? (
+                <select
+                  value={selectedAddressId}
+                  onChange={(e) => setSelectedAddressId(e.target.value)}
+                  className="w-full rounded-lg border border-[#E7E5E4] bg-white px-2.5 py-2 text-xs text-[#292524]"
+                >
+                  {addresses.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label} — {a.address_line}, {a.city}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs text-[#78716C]">
+                  No saved address yet. Add one in Saved preferences (supports Locate me).
+                </p>
+              )}
+              {selectedAddress && (
+                <p className="text-[11px] text-[#78716C]">
+                  Delivering to: {selectedAddress.address_line}, {selectedAddress.city}
+                </p>
+              )}
+            </div>
+
+            {/* Contact / Billing Info */}
+            <div className="rounded-xl bg-[#FAF9F7] border border-[#E7E5E4] p-3.5 space-y-2.5">
+              <p className="text-xs font-bold text-[#292524] flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-[#F97316]" /> Receiver &amp; billing details
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  placeholder="Receiver name"
+                  className="rounded-lg border border-[#E7E5E4] bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="tel"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="Phone number"
+                  className="rounded-lg border border-[#E7E5E4] bg-white px-2.5 py-1.5 text-xs"
+                />
+              </div>
+              <input
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                placeholder="Delivery instructions (e.g. Ring bell, Leave at gate, Avoid calling)"
+                className="w-full rounded-lg border border-[#E7E5E4] bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+
+            {/* Items & Per-Member Split */}
             <div className="space-y-2 border-y border-[#E7E5E4] py-3">
               {preview.group.items.map((item) => (
                 <div key={item.id} className="flex justify-between text-sm">
@@ -584,9 +670,21 @@ export function GroupDetailPage() {
                 </div>
               ))}
             </div>
-            <div className="flex justify-between text-base font-bold">
-              <span>Group total</span>
-              <span>₹{preview.group.total_inr}</span>
+
+            {/* Bill Details */}
+            <div className="space-y-1 text-xs text-[#78716C]">
+              <div className="flex justify-between">
+                <span>Item total</span>
+                <span>₹{preview.group.total_inr}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Delivery fee (simulated)</span>
+                <span className="text-[#16A34A] font-medium">FREE</span>
+              </div>
+              <div className="flex justify-between text-base font-bold text-[#292524] pt-1.5 border-t border-[#E7E5E4]">
+                <span>To pay</span>
+                <span>₹{preview.group.total_inr}</span>
+              </div>
             </div>
 
             {highValueChallenge && (
