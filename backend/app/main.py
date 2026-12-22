@@ -4,12 +4,12 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.database import engine
-from app.routers import addresses, auth, eval as eval_router, profile
+from app.routers import addresses, auth, eval as eval_router, profile, restaurants
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
-    description="Twiggy Genie Commerce API (Stage 2: Database, Auth, Profiles, Eval Tokens).",
+    version="0.3.0",
+    description="Twiggy Genie Commerce API (Stage 3: Safe Restaurant Search, Menus, and ETA).",
 )
 
 app.add_middleware(
@@ -24,6 +24,7 @@ app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(addresses.router)
 app.include_router(eval_router.router)
+app.include_router(restaurants.router)
 
 
 @app.get("/health", tags=["system"])

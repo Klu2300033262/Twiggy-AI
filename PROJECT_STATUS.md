@@ -3,13 +3,11 @@
 ## Stage 1: Project Setup and Dataset Analysis — Complete
 ## Stage 1B: Environment Setup and Runtime Verification — Complete
 ## Stage 2: Database, Authentication and User Profiles — Complete
+## Stage 3: Restaurant Search and Menu API — Complete
 
-- [x] Normalized SQLAlchemy models for 10 tables (`users`, `user_profiles`, `user_addresses`, `restaurants`, `dishes`, `carts`, `cart_items`, `orders`, `order_items`, `order_confirmations`).
-- [x] Initial Alembic migration (`c2264e2eb95e_initial_schema.py`) generated and applied (`alembic upgrade head`).
-- [x] Idempotent dataset seeding script (`backend/scripts/seed_dataset.py`) verified across two consecutive runs (`120` restaurants, `3,000` dishes).
-- [x] Argon2id + JWT authentication (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`) with reusable `get_current_user` dependency.
-- [x] Profile API (`GET /api/profile`, `PATCH /api/profile`) supporting `veg`, `jain`, `eggetarian`, `nonveg`, allergen alias normalization, and integer-paise budget storage.
-- [x] Address CRUD & default address API (`/api/addresses`) with owner-only isolation.
-- [x] Mandatory evaluation token endpoint (`POST /api/eval/token`) creating a fresh isolated user per request and returning `{"token": "..."}`.
-- [x] Automated pytest suite covering auth, profiles, addresses, eval tokens, DB counts, and Stage 1 regressions.
-- [ ] Awaiting approval before proceeding to Stage 3.
+- [x] Deterministic simulated ETA service (`backend/app/services/eta.py`) using Haversine distance × road factor (`1.25`) ÷ speed (`22 km/h`), minimum travel floor (`5 min`), and city-centroid fallback.
+- [x] Reusable catalogue service (`backend/app/services/catalogue.py`) enforcing combined same-dish constraints, stored dietary ceilings, allergen union exclusions, integer-paise budget caps, availability checks, deterministic sorting, and pagination.
+- [x] REST endpoints (`backend/app/routers/restaurants.py`): `GET /api/restaurants/search`, `GET /api/restaurants/{restaurant_id}`, `GET /api/restaurants/{restaurant_id}/menu` (with `/search` registered before `/{restaurant_id}`).
+- [x] Prompt-injection defense: raw restaurant descriptions omitted from agent-facing search and menu responses.
+- [x] Stage 3 automated pytest suite (`tests/test_stage3.py`) added alongside Stage 1 and Stage 2 tests.
+- [ ] Awaiting approval before proceeding to Stage 4.
