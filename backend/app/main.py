@@ -68,7 +68,7 @@ def health_check():
         "status": "ok",
         "service": settings.app_name,
         "environment": settings.app_env,
-        "version": "0.7.0",
+        "version": "0.9.0",
         "database": db_status,
         "mcp_endpoint": "/mcp",
     }
