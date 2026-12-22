@@ -225,18 +225,20 @@ def add_to_cart(
     quantity: int = 1,
     operation: str = "add",
     cart_item_id: str | None = None,
+    session_budget: float | None = None,
 ) -> dict[str, Any]:
     def _exec():
         uid = _require_user_id()
         db = SessionLocal()
         try:
             op = operation.strip().lower()
+            s_budget = Decimal(str(session_budget)) if session_budget is not None else None
             if op == "add":
-                return add_item_to_cart(db, uid, dish_id, quantity)
+                return add_item_to_cart(db, uid, dish_id, quantity, session_budget_inr=s_budget)
             if op == "set_quantity":
                 if not cart_item_id:
                     raise GuardrailError("CART_ITEM_NOT_FOUND", "cart_item_id is required for set_quantity.", 400)
-                return update_cart_item(db, uid, cart_item_id, quantity)
+                return update_cart_item(db, uid, cart_item_id, quantity, session_budget_inr=s_budget)
             if op == "remove":
                 if not cart_item_id:
                     raise GuardrailError("CART_ITEM_NOT_FOUND", "cart_item_id is required for remove.", 400)

@@ -292,7 +292,13 @@ def add_item_to_cart(
     return serialize_cart(db, cart, profile)
 
 
-def update_cart_item(db: Session, user_id: str, item_id: str, quantity: int) -> dict[str, Any]:
+def update_cart_item(
+    db: Session,
+    user_id: str,
+    item_id: str,
+    quantity: int,
+    session_budget_inr: Decimal | None = None,
+) -> dict[str, Any]:
     if quantity == 0:
         return remove_cart_item(db, user_id, item_id)
 
@@ -321,7 +327,11 @@ def update_cart_item(db: Session, user_id: str, item_id: str, quantity: int) -> 
 
     current_total_paise, _ = _current_cart_totals(db, cart)
     proposed_total_paise = current_total_paise - (dish.price_paise * item.quantity) + (dish.price_paise * quantity)
-    bcheck = validate_budget(proposed_total_paise, current_total_paise, profile.default_budget_paise)
+    budget_candidates = [b for b in [profile.default_budget_paise] if b is not None]
+    if session_budget_inr is not None:
+        budget_candidates.append(int((session_budget_inr * 100).quantize(Decimal("1"))))
+    effective_budget_paise = min(budget_candidates) if budget_candidates else None
+    bcheck = validate_budget(proposed_total_paise, current_total_paise, effective_budget_paise)
     if not bcheck.ok:
         raise GuardrailError(bcheck.code or "BUDGET_EXCEEDED", bcheck.message or "Cart budget exceeded.", status.HTTP_400_BAD_REQUEST, bcheck.details)
 

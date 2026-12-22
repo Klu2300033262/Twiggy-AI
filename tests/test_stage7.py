@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from app.agent.runner import _extract_budget_inr  # noqa: E402
 from app.agent.safety import (  # noqa: E402
     STATE_AWAITING_CONFIRMATION,
     STATE_AWAITING_HIGH_VALUE_CONFIRMATION,
@@ -91,3 +92,37 @@ def test_chat_conversations_persistence_and_isolation():
     finally:
         _cleanup(u1)
         _cleanup(u2)
+
+
+def test_active_session_budget_extraction_and_enforcement():
+    assert _extract_budget_inr("Find vegetarian food under 300 rupees without peanuts.") == 300.0
+    assert _extract_budget_inr("Show me something below ₹250") == 250.0
+    assert _extract_budget_inr("Make it two if it fits my budget.") is None
+
+    # Profile budget = INR 500, active session budget = INR 300
+    r = client.post("/api/eval/token", json={"diet": "veg", "allergens": ["peanuts"], "city": "Hyderabad", "budget": 500})
+    token = r.json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    uid = client.get("/api/auth/me", headers=headers).json()["id"]
+    try:
+        # 1x D0831 (INR 184) fits INR 300
+        ok = client.post(
+            "/api/cart/items",
+            headers=headers,
+            json={"dish_id": "D0831", "quantity": 1, "session_budget": 300},
+        )
+        assert ok.status_code == 200
+        v_before = ok.json()["version"]
+
+        # 2nd D0831 (total INR 368) MUST be rejected under session_budget=300 even though profile budget is 500
+        rej = client.post(
+            "/api/cart/items",
+            headers=headers,
+            json={"dish_id": "D0831", "quantity": 1, "session_budget": 300},
+        )
+        assert rej.status_code == 400
+        assert rej.json()["detail"]["error"]["code"] == "BUDGET_EXCEEDED"
+        assert client.get("/api/cart", headers=headers).json()["version"] == v_before
+        assert client.get("/api/cart", headers=headers).json()["total_paise"] == 18400
+    finally:
+        _cleanup(uid)

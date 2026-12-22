@@ -13,7 +13,21 @@ Security invariants:
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
+
+_BUDGET_RE = re.compile(
+    r"(?:under|below|within|max(?:imum)?|budget(?:\s+of)?|at\s+most|less\s+than)\s*(?:rs\.?|inr|₹)?\s*(\d+(?:\.\d{1,2})?)",
+    re.IGNORECASE,
+)
+
+
+def _extract_budget_inr(message: str) -> float | None:
+    m = _BUDGET_RE.search(message)
+    if not m:
+        return None
+    val = float(m.group(1))
+    return val if val > 0 else None
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
@@ -65,6 +79,14 @@ async def run_genie_turn(
     new_conf_id = pending_confirmation_id
     new_challenge_id = pending_high_value_challenge_id
     previewed_this_turn = False
+
+    # Persist stricter active conversation budget (cannot be weakened by LLM)
+    extracted_budget = _extract_budget_inr(user_message)
+    active_budget_inr: float | None = new_context.get("active_budget_inr")
+    if extracted_budget is not None:
+        if active_budget_inr is None or extracted_budget < active_budget_inr:
+            active_budget_inr = extracted_budget
+            new_context["active_budget_inr"] = active_budget_inr
 
     # ------------------------------------------------------------------
     # 1. Deterministic explicit-consent gate for `place_order`
@@ -241,6 +263,8 @@ async def run_genie_turn(
         args: dict[str, Any] = {"dish_id": dish_id, "quantity": quantity, "operation": operation}
         if cart_item_id:
             args["cart_item_id"] = cart_item_id
+        if active_budget_inr is not None and operation in {"add", "set_quantity"}:
+            args["session_budget"] = active_budget_inr
         payload, trace = await call_mcp_tool("add_to_cart", args, bearer_token)
         tool_traces.append(trace)
         if payload.get("ok"):
@@ -330,6 +354,15 @@ async def run_genie_turn(
         )
     if new_context.get("last_order_id"):
         lc_messages.append(SystemMessage(content=f"Latest order_id: {new_context['last_order_id']}"))
+    if active_budget_inr is not None:
+        lc_messages.append(
+            SystemMessage(
+                content=(
+                    f"MANDATORY ACTIVE CONVERSATION BUDGET: INR {active_budget_inr:.2f}. "
+                    "Do NOT add or update cart items that push the cart total above this budget."
+                )
+            )
+        )
     for hm in history_messages[-8:]:
         if hm["role"] == "user":
             lc_messages.append(HumanMessage(content=hm["content"]))
