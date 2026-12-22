@@ -73,6 +73,7 @@ class UserProfile(Base):
     allergens: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     allergens_raw: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     default_budget_paise: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    memory_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
@@ -324,6 +325,26 @@ class ConversationMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class UserPreferenceMemory(Base):
+    __tablename__ = "user_preference_memory"
+    __table_args__ = (
+        UniqueConstraint("user_id", "pref_type", "pref_value", name="uq_user_pref_memory"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pref_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    pref_value: Mapped[str] = mapped_column(String(160), nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="inferred")
+    frequency: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
 
 
 class OrderConfirmation(Base):

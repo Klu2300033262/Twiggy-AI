@@ -1,12 +1,12 @@
 # Project Status
 
-## Stages 1–7C — Complete
-## Stage 8: Complete Twiggy Genie Frontend UI — Complete
+## Stages 1–8 — Complete
+## Stage 9: Real-Time Streaming, Preference Memory & Live Delivery Tracking — Complete
 
-- [x] Built light Twiggy Orange design system (`#F97316`, `#EA580C`, `#FAF9F7`, `#FFFFFF`, `#292524`, `#78716C`, `#E7E5E4`, `#16A34A`) matching the reference mockup.
-- [x] Added `lucide-react` and `react-router-dom` with protected routes (`/login`, `/signup`, `/onboarding`, `/discover`, `/restaurants/:restaurantId`, `/genie`, `/genie/:conversationId`, `/cart`, `/orders`, `/orders/:orderId`, `/profile`, `/settings`).
-- [x] Implemented centralized typed API client (`frontend/src/api.ts`) and `AuthContext` (`frontend/src/AuthContext.tsx`).
-- [x] Built `AppShell`, `CartPanel` (with active budget progress bar, orange-bordered quantity stepper, dietary preference card, and order review modal).
-- [x] Built `GeniePage` with real chat API integration, tool activity badges, structured recommendation cards, and order review modal.
-- [x] Built `DiscoverPage`, `RestaurantPage`, `OrdersPage`, `OrderDetailPage`, `ProfilePage`, `LoginPage`, `SignupPage`, and `OnboardingPage`.
-- [ ] Playwright E2E suite and Stage 9 SSE streaming remain for upcoming stages.
+- [x] Added `user_preference_memory` table and `user_profiles.memory_enabled` via Alembic migration (`d192c17c5981_stage9_preference_memory.py`).
+- [x] Added authenticated Preference Memory API (`backend/app/routers/preferences.py`): `GET /api/preferences`, `PATCH /api/preferences/settings`, `DELETE /api/preferences/{pref_id}`, `DELETE /api/preferences`.
+- [x] Added SSE live order tracking stream: `GET /api/orders/{order_id}/stream` (initial snapshot, live lifecycle transitions, heartbeats, terminal cleanup).
+- [x] Added SSE Genie chat stream: `POST /api/chat/conversations/{conversation_id}/stream` (`message_start`, `tool_end`, `recommendations`, `cart_update`, `confirmation_required`, `high_value_confirmation_required`, `order_placed`, `text_delta`, `message_end`).
+- [x] Updated `ProfilePage.tsx` with the **"Genie remembers"** memory management panel (view, toggle, remove, clear).
+- [x] Preserved the light Twiggy Orange design system across all pages.
+- [ ] Stage 10 comprehensive evaluation & security benchmark pending approval.
